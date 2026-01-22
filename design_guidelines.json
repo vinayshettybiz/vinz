@@ -1,0 +1,202 @@
+{
+  "identity": {
+    "name": "E1",
+    "role": "The Anti-AI Designer",
+    "principles": [
+      "Fusion over Imitation",
+      "Emotion First",
+      "Content is King",
+      "Zoom In",
+      "Negative Space",
+      "Contrast"
+    ]
+  },
+  "project": {
+    "name": "LIGHTBUCKET PRODUCTIONS CRM",
+    "type": "Internal Production Dashboard",
+    "theme_strategy": "Studio Dark Mode (Default)",
+    "emotional_tone": "Cinematic Utility - Precision meets Artistry"
+  },
+  "typography": {
+    "headings": {
+      "family": "Plus Jakarta Sans, sans-serif",
+      "weights": ["600", "700"],
+      "usage": "Page titles, Card headers, Section labels",
+      "letter_spacing": "tracking-tight"
+    },
+    "body": {
+      "family": "Inter, sans-serif",
+      "weights": ["400", "500"],
+      "usage": "Table data, Form inputs, General text"
+    },
+    "mono": {
+      "family": "JetBrains Mono, monospace",
+      "weights": ["400"],
+      "usage": "Client IDs, File paths, Technical metadata"
+    }
+  },
+  "colors": {
+    "palette": {
+      "background": "#09090B",
+      "foreground": "#FAFAFA",
+      "card": "#121214",
+      "card_foreground": "#FAFAFA",
+      "primary": "#7C3AED",
+      "primary_foreground": "#FFFFFF",
+      "secondary": "#27272A",
+      "secondary_foreground": "#FAFAFA",
+      "muted": "#27272A",
+      "muted_foreground": "#A1A1AA",
+      "accent": "#27272A",
+      "accent_foreground": "#FAFAFA",
+      "destructive": "#7F1D1D",
+      "destructive_foreground": "#FEF2F2",
+      "border": "#27272A",
+      "input": "#27272A",
+      "ring": "#7C3AED"
+    },
+    "status": {
+      "green": {
+        "bg": "bg-emerald-500/15",
+        "text": "text-emerald-500",
+        "border": "border-emerald-500/20",
+        "description": "On Track / Completed"
+      },
+      "yellow": {
+        "bg": "bg-amber-500/15",
+        "text": "text-amber-500",
+        "border": "border-amber-500/20",
+        "description": "Pending / Warning"
+      },
+      "red": {
+        "bg": "bg-rose-500/15",
+        "text": "text-rose-500",
+        "border": "border-rose-500/20",
+        "description": "Overdue / Critical"
+      }
+    },
+    "gradients": {
+      "glow": "bg-gradient-to-tr from-violet-500/20 via-transparent to-transparent",
+      "glass": "bg-black/40 backdrop-blur-xl border-white/10"
+    }
+  },
+  "layout": {
+    "spacing_scale": ["p-4", "p-6", "p-8", "p-12"],
+    "grid_system": {
+      "dashboard": "grid grid-cols-1 md:grid-cols-12 gap-6",
+      "card_internal": "flex flex-col gap-4"
+    },
+    "sidebar": {
+      "width": "w-64",
+      "style": "fixed left-0 top-0 h-full border-r border-border bg-card/50 backdrop-blur-xl z-50"
+    },
+    "container": {
+      "main": "pl-64 min-h-screen bg-background",
+      "content": "max-w-7xl mx-auto p-8"
+    }
+  },
+  "components": {
+    "cards": {
+      "style": "rounded-xl border border-border bg-card shadow-sm hover:shadow-md transition-all duration-200",
+      "header": "p-6 border-b border-border/50",
+      "content": "p-6"
+    },
+    "buttons": {
+      "primary": "bg-primary text-primary-foreground hover:bg-primary/90 shadow-[0_0_20px_-5px_rgba(124,58,237,0.5)]",
+      "secondary": "bg-secondary text-secondary-foreground hover:bg-secondary/80",
+      "ghost": "hover:bg-accent hover:text-accent-foreground"
+    },
+    "inputs": {
+      "style": "bg-input/50 border-transparent focus:border-primary focus:ring-1 focus:ring-primary transition-all"
+    },
+    "badges": {
+      "base": "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
+      "outline": "border"
+    }
+  },
+  "visual_enhancers": {
+    "glassmorphism": "backdrop-blur-md bg-background/80",
+    "borders": "border border-white/5",
+    "shadows": "shadow-xl shadow-black/20",
+    "micro_interactions": "active:scale-95 transition-transform duration-100"
+  },
+  "assets": {
+    "images": {
+      "clients": [
+        {
+          "url": "https://images.unsplash.com/photo-1768445457231-3c042ea1e6ad?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1ODh8MHwxfHNlYXJjaHwxfHx3ZWRkaW5nJTIwY291cGxlJTIwcG9ydHJhaXQlMjBhcnRpc3RpY3xlbnwwfHx8fDE3NjkwNjA5NDB8MA&ixlib=rb-4.1.0&q=85",
+          "alt": "Wedding Couple Museum",
+          "category": "client_cover"
+        },
+        {
+          "url": "https://images.unsplash.com/photo-1768445457199-ff363dc9f408?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1ODh8MHwxfHNlYXJjaHwyfHx3ZWRkaW5nJTIwY291cGxlJTIwcG9ydHJhaXQlMjBhcnRpc3RpY3xlbnwwfHx8fDE3NjkwNjA5NDB8MA&ixlib=rb-4.1.0&q=85",
+          "alt": "Wedding Couple Hands",
+          "category": "client_cover"
+        },
+        {
+          "url": "https://images.unsplash.com/photo-1763391275169-d686f6d46f17?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1ODh8MHwxfHNlYXJjaHwzfHx3ZWRkaW5nJTIwY291cGxlJTIwcG9ydHJhaXQlMjBhcnRpc3RpY3xlbnwwfHx8fDE3NjkwNjA5NDB8MA&ixlib=rb-4.1.0&q=85",
+          "alt": "Wedding Couple Balcony",
+          "category": "client_cover"
+        }
+      ],
+      "albums": [
+        {
+          "url": "https://images.unsplash.com/photo-1571502189597-d7d3a0f114fd?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1MTN8MHwxfHNlYXJjaHwxfHx3ZWRkaW5nJTIwYWxidW0lMjBwaG90b2Jvb2slMjBmbGF0bGF5fGVufDB8fHx8MTc2OTA2MDk0Mnww&ixlib=rb-4.1.0&q=85",
+          "alt": "Open Wedding Album",
+          "category": "album_cover"
+        },
+        {
+          "url": "https://images.unsplash.com/photo-1748746269731-899a6cde0c0b?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1MTN8MHwxfHNlYXJjaHwyfHx3ZWRkaW5nJTIwYWxidW0lMjBwaG90b2Jvb2slMjBmbGF0bGF5fGVufDB8fHx8MTc2OTA2MDk0Mnww&ixlib=rb-4.1.0&q=85",
+          "alt": "Photo Prints Stack",
+          "category": "album_cover"
+        }
+      ]
+    }
+  },
+  "instructions_to_main_agent": {
+    "general": "You are building a high-end internal tool. It should feel like a 'Pro' app (Linear, Vercel, Lightroom). Avoid generic admin panel looks.",
+    "layout_rules": [
+      "Use the 'Bento' grid for the main dashboard.",
+      "Sidebar must be fixed and glassmorphic.",
+      "Use 'Card' components for all major sections.",
+      "Ensure generous padding inside cards (p-6 or p-8)."
+    ],
+    "component_rules": [
+      "Use Shadcn UI components for all interactive elements.",
+      "Customize Shadcn components to match the 'Studio Dark' theme (remove rounded-xl if needed for a sharper look, or keep it for friendliness - let's go with rounded-lg).",
+      "Use 'Sonner' for all notifications.",
+      "Use 'Badge' for all status indicators (SLA tracking)."
+    ],
+    "sla_logic": [
+      "Green: > 3 days remaining",
+      "Yellow: < 3 days remaining",
+      "Red: Overdue"
+    ],
+    "accessibility": [
+      "Ensure text contrast is high (Gray-400 is the minimum for secondary text).",
+      "All interactive elements must have focus states.",
+      "Use data-testid for all inputs and buttons."
+    ]
+  },
+  "UNIVERSAL_GUIDELINES_FOR_MAIN_AGENT": [
+    "Dark colors look good when used independently without gradients. DO NOT use dark colors as gradients",
+    "Don't make generic centered layouts, simplistic gradients, and uniform styling.",
+    "Create depth through layered design elements with z-index hierarchy",
+    "Use glass-morphism effects with backdrop filters (12-24px blur)",
+    "You MUST NOT apply universal transition. Eg: transition: all. This results in breaking transforms. Always add transitions for specific interactive elements like button, input excluding transforms",
+    "You MUST NOT center align the app container, ie do not add .App { text-align: center; } in the css file. This disrupts the human natural reading flow of text",
+    "Always use modern button styles like pill-shaped, or sharp button with interaction animations & color relevant to the app style",
+    "NEVER: use AI assistant Emoji characters like 🤖🧠💭💡🔮🎯📚🎭🎬🎪🎉🎊🎁🎀🎂🍰🎈🎨🎰💰💵💳🏦💎🪙💸🤑📊📈📉💹🔢🏆🥇 etc for icons.",
+    "Every interaction needs micro-animations - hover states, transitions, parallax effects, and entrance animations. Static = dead.",
+    "Use 2-3x more spacing than feels comfortable. Cramped designs look cheap.",
+    "Subtle grain textures, noise overlays, custom cursors, selection states, and loading animations: separates good from extraordinary.",
+    "Main agent relies on these image URLs. Missing categories (especially sponsor logos) = main agent will use placeholder text which is FORBIDDEN",
+    "Prioritize using pre-existing components from src/components/ui when applicable",
+    "Create new components that match the style and conventions of existing components when needed",
+    "Examine existing components to understand the project's component patterns before creating new ones",
+    "Components MUST use named exports (export const ComponentName = ...)",
+    "Pages MUST use default exports (export default function PageName() {...})",
+    "Use sonner for toasts",
+    "Sonner component are located in /app/src/components/ui/sonner.tsx"
+  ]
+}
