@@ -505,7 +505,8 @@ async def create_video_task(task_data: VideoTaskCreate, user: dict = Depends(req
     
     task_dict = task.model_dump()
     task_dict["created_at"] = task_dict["created_at"].isoformat()
-    await db.video_tasks.insert_one(task_dict)
+    insert_dict = {**task_dict}
+    await db.video_tasks.insert_one(insert_dict)
     return task_dict
 
 @api_router.put("/video-tasks/{task_id}")
