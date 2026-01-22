@@ -181,12 +181,12 @@ export default function PhotoEditingPage() {
                   <TableRow>
                     <TableHead>Client</TableHead>
                     <TableHead>Wedding Date</TableHead>
-                    <TableHead>Photos</TableHead>
-                    <TableHead>Editor</TableHead>
+                    <TableHead>Photos to Edit</TableHead>
+                    {isManager() && <TableHead>Assigned To</TableHead>}
                     <TableHead>Deadline</TableHead>
-                    <TableHead>Status</TableHead>
+                    <TableHead>Current Status</TableHead>
                     <TableHead>SLA</TableHead>
-                    {(isManager() || isPhotoEditor()) && <TableHead>Actions</TableHead>}
+                    <TableHead>Update Status</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -195,11 +195,11 @@ export default function PhotoEditingPage() {
                       <TableCell className="font-medium">{task.client_name}</TableCell>
                       <TableCell>{formatDate(task.wedding_date)}</TableCell>
                       <TableCell>
-                        <span className="text-muted-foreground">{task.photos_selected}</span>
-                        <span className="text-xs text-muted-foreground/60"> / {task.total_photos_shot}</span>
+                        <span className="font-medium">{task.photos_selected}</span>
+                        <span className="text-xs text-muted-foreground"> of {task.total_photos_shot} shot</span>
                       </TableCell>
-                      <TableCell>
-                        {isManager() ? (
+                      {isManager() && (
+                        <TableCell>
                           <Select
                             value={task.assigned_editor_id || ''}
                             onValueChange={(value) => {
@@ -210,8 +210,8 @@ export default function PhotoEditingPage() {
                               });
                             }}
                           >
-                            <SelectTrigger className="w-32 h-8" data-testid={`assign-editor-${task.id}`}>
-                              <SelectValue placeholder="Assign" />
+                            <SelectTrigger className="w-36 h-8" data-testid={`assign-editor-${task.id}`}>
+                              <SelectValue placeholder="Assign Editor" />
                             </SelectTrigger>
                             <SelectContent>
                               {editors.map((editor) => (
@@ -219,10 +219,8 @@ export default function PhotoEditingPage() {
                               ))}
                             </SelectContent>
                           </Select>
-                        ) : (
-                          task.assigned_editor_name || '-'
-                        )}
-                      </TableCell>
+                        </TableCell>
+                      )}
                       <TableCell>{formatDate(task.delivery_deadline)}</TableCell>
                       <TableCell>
                         <Badge variant="outline" className="text-xs">
@@ -230,23 +228,21 @@ export default function PhotoEditingPage() {
                         </Badge>
                       </TableCell>
                       <TableCell>{getSLABadge(task.delivery_deadline, task.status)}</TableCell>
-                      {(isManager() || isPhotoEditor()) && (
-                        <TableCell>
-                          <Select
-                            value={task.status}
-                            onValueChange={(value) => handleUpdateTask(task.id, { status: value })}
-                          >
-                            <SelectTrigger className="w-32 h-8" data-testid={`update-status-${task.id}`}>
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {photoStatuses.map((status) => (
-                                <SelectItem key={status} value={status}>{statusLabels[status]}</SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </TableCell>
-                      )}
+                      <TableCell>
+                        <Select
+                          value={task.status}
+                          onValueChange={(value) => handleUpdateTask(task.id, { status: value })}
+                        >
+                          <SelectTrigger className="w-32 h-8" data-testid={`update-status-${task.id}`}>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {photoStatuses.map((status) => (
+                              <SelectItem key={status} value={status}>{statusLabels[status]}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
