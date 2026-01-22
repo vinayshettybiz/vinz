@@ -564,7 +564,8 @@ async def create_album(album_data: AlbumCreate, user: dict = Depends(require_rol
     album = Album(**album_data.model_dump())
     album_dict = album.model_dump()
     album_dict["created_at"] = album_dict["created_at"].isoformat()
-    await db.albums.insert_one(album_dict)
+    insert_dict = {**album_dict}
+    await db.albums.insert_one(insert_dict)
     return album_dict
 
 @api_router.put("/albums/{album_id}")
