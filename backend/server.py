@@ -562,10 +562,17 @@ async def get_albums(user: dict = Depends(get_current_user)):
         query["assigned_designer_id"] = user["id"]
     
     albums = await db.albums.find(query, {"_id": 0}).to_list(1000)
-    for album in albums:
-        client = await db.clients.find_one({"id": album["client_id"]}, {"_id": 0, "name": 1, "wedding_date": 1})
-        album["client_name"] = client.get("name") if client else "Unknown"
-        album["wedding_date"] = client.get("wedding_date") if client else None
+    
+    # Batch fetch clients to avoid N+1 queries
+    if albums:
+        client_ids = list(set(album["client_id"] for album in albums))
+        clients = await db.clients.find({"id": {"$in": client_ids}}, {"_id": 0, "id": 1, "name": 1, "wedding_date": 1}).to_list(1000)
+        client_map = {c["id"]: c for c in clients}
+        
+        for album in albums:
+            client = client_map.get(album["client_id"])
+            album["client_name"] = client.get("name") if client else "Unknown"
+            album["wedding_date"] = client.get("wedding_date") if client else None
     return albums
 
 @api_router.post("/albums")
