@@ -180,12 +180,12 @@ export default function VideoEditingPage() {
                   <TableRow>
                     <TableHead>Client</TableHead>
                     <TableHead>Wedding Date</TableHead>
-                    <TableHead>Type</TableHead>
-                    <TableHead>Editor</TableHead>
+                    <TableHead>Video Type</TableHead>
+                    {isManager() && <TableHead>Assigned To</TableHead>}
                     <TableHead>Deadline</TableHead>
-                    <TableHead>Status</TableHead>
+                    <TableHead>Current Status</TableHead>
                     <TableHead>SLA</TableHead>
-                    {(isManager() || isVideoEditor()) && <TableHead>Actions</TableHead>}
+                    <TableHead>Update Status</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -198,8 +198,8 @@ export default function VideoEditingPage() {
                           {task.video_type.replace('_', ' ')}
                         </Badge>
                       </TableCell>
-                      <TableCell>
-                        {isManager() ? (
+                      {isManager() && (
+                        <TableCell>
                           <Select
                             value={task.assigned_editor_id || ''}
                             onValueChange={(value) => {
@@ -210,8 +210,8 @@ export default function VideoEditingPage() {
                               });
                             }}
                           >
-                            <SelectTrigger className="w-32 h-8" data-testid={`assign-video-editor-${task.id}`}>
-                              <SelectValue placeholder="Assign" />
+                            <SelectTrigger className="w-36 h-8" data-testid={`assign-video-editor-${task.id}`}>
+                              <SelectValue placeholder="Assign Editor" />
                             </SelectTrigger>
                             <SelectContent>
                               {editors.map((editor) => (
@@ -219,10 +219,8 @@ export default function VideoEditingPage() {
                               ))}
                             </SelectContent>
                           </Select>
-                        ) : (
-                          task.assigned_editor_name || '-'
-                        )}
-                      </TableCell>
+                        </TableCell>
+                      )}
                       <TableCell>{formatDate(task.delivery_deadline)}</TableCell>
                       <TableCell>
                         <Badge variant="outline" className="text-xs">
@@ -230,23 +228,21 @@ export default function VideoEditingPage() {
                         </Badge>
                       </TableCell>
                       <TableCell>{getSLABadge(task.delivery_deadline, task.status)}</TableCell>
-                      {(isManager() || isVideoEditor()) && (
-                        <TableCell>
-                          <Select
-                            value={task.status}
-                            onValueChange={(value) => handleUpdateTask(task.id, { status: value })}
-                          >
-                            <SelectTrigger className="w-32 h-8" data-testid={`update-video-status-${task.id}`}>
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {videoStatuses.map((status) => (
-                                <SelectItem key={status} value={status}>{statusLabels[status]}</SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </TableCell>
-                      )}
+                      <TableCell>
+                        <Select
+                          value={task.status}
+                          onValueChange={(value) => handleUpdateTask(task.id, { status: value })}
+                        >
+                          <SelectTrigger className="w-32 h-8" data-testid={`update-video-status-${task.id}`}>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {videoStatuses.map((status) => (
+                              <SelectItem key={status} value={status}>{statusLabels[status]}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
