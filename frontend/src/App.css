@@ -4,7 +4,8 @@
 }
 
 .sidebar-nav-item {
-    @apply flex items-center gap-3 px-4 py-3 text-muted-foreground rounded-lg mx-2 transition-colors duration-150;
+    @apply flex items-center gap-3 px-4 py-3 text-muted-foreground rounded-lg mx-2;
+    transition: color 0.15s, background-color 0.15s;
 }
 
 .sidebar-nav-item:hover {
@@ -63,10 +64,6 @@
     @apply py-4 px-4 border-b border-border/50;
 }
 
-.data-table tr {
-    @apply table-row-hover;
-}
-
 /* SLA Badges */
 .sla-badge {
     @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold;
@@ -91,7 +88,8 @@
 
 /* Form Inputs */
 .form-input {
-    @apply bg-secondary/50 border-transparent focus:border-primary focus:ring-1 focus:ring-primary transition-all;
+    @apply bg-secondary/50 border-transparent focus:border-primary focus:ring-1 focus:ring-primary;
+    transition: border-color 0.2s, box-shadow 0.2s;
 }
 
 /* Modal/Dialog */
@@ -128,4 +126,31 @@
 
 .empty-state-description {
     @apply text-muted-foreground;
+}
+
+/* Card Hover */
+.card-hover {
+    transition: box-shadow 0.2s, border-color 0.2s;
+}
+
+.card-hover:hover {
+    @apply shadow-lg shadow-black/20 border-white/10;
+}
+
+/* Table Row Hover */
+.table-row-hover {
+    transition: background-color 0.15s;
+}
+
+.table-row-hover:hover {
+    @apply bg-white/[0.02];
+}
+
+/* Button Glow */
+.btn-glow {
+    box-shadow: 0 0 20px -5px rgba(124, 58, 237, 0.5);
+}
+
+.btn-glow:hover {
+    box-shadow: 0 0 30px -5px rgba(124, 58, 237, 0.7);
 }
