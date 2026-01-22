@@ -615,10 +615,17 @@ async def delete_album(album_id: str, user: dict = Depends(require_roles(["admin
 @api_router.get("/hdd-records")
 async def get_hdd_records(user: dict = Depends(get_current_user)):
     records = await db.hdd_records.find({}, {"_id": 0}).to_list(1000)
-    for record in records:
-        client = await db.clients.find_one({"id": record["client_id"]}, {"_id": 0, "name": 1, "wedding_date": 1})
-        record["client_name"] = client.get("name") if client else "Unknown"
-        record["wedding_date"] = client.get("wedding_date") if client else None
+    
+    # Batch fetch clients to avoid N+1 queries
+    if records:
+        client_ids = list(set(record["client_id"] for record in records))
+        clients = await db.clients.find({"id": {"$in": client_ids}}, {"_id": 0, "id": 1, "name": 1, "wedding_date": 1}).to_list(1000)
+        client_map = {c["id"]: c for c in clients}
+        
+        for record in records:
+            client = client_map.get(record["client_id"])
+            record["client_name"] = client.get("name") if client else "Unknown"
+            record["wedding_date"] = client.get("wedding_date") if client else None
     return records
 
 @api_router.put("/hdd-records/{record_id}")
