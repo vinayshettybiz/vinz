@@ -489,10 +489,17 @@ async def get_video_tasks(user: dict = Depends(get_current_user)):
         query["assigned_editor_id"] = user["id"]
     
     tasks = await db.video_tasks.find(query, {"_id": 0}).to_list(1000)
-    for task in tasks:
-        client = await db.clients.find_one({"id": task["client_id"]}, {"_id": 0, "name": 1, "wedding_date": 1})
-        task["client_name"] = client.get("name") if client else "Unknown"
-        task["wedding_date"] = client.get("wedding_date") if client else None
+    
+    # Batch fetch clients to avoid N+1 queries
+    if tasks:
+        client_ids = list(set(task["client_id"] for task in tasks))
+        clients = await db.clients.find({"id": {"$in": client_ids}}, {"_id": 0, "id": 1, "name": 1, "wedding_date": 1}).to_list(1000)
+        client_map = {c["id"]: c for c in clients}
+        
+        for task in tasks:
+            client = client_map.get(task["client_id"])
+            task["client_name"] = client.get("name") if client else "Unknown"
+            task["wedding_date"] = client.get("wedding_date") if client else None
     return tasks
 
 @api_router.post("/video-tasks")
