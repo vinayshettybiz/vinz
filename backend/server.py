@@ -861,7 +861,8 @@ async def seed_data():
     admin_dict["password_hash"] = hash_password("admin123")
     admin_dict["created_at"] = admin_dict["created_at"].isoformat()
     
-    await db.users.insert_one(admin_dict)
+    insert_dict = {**admin_dict}
+    await db.users.insert_one(insert_dict)
     return {"message": "Admin user created", "email": "admin@lightbucket.com", "password": "admin123"}
 
 # Include the router in the main app
