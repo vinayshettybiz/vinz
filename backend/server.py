@@ -347,7 +347,9 @@ async def create_client(client_data: ClientCreate, user: dict = Depends(require_
     client_dict["created_at"] = client_dict["created_at"].isoformat()
     client_dict["updated_at"] = client_dict["updated_at"].isoformat()
     
-    await db.clients.insert_one(client_dict)
+    # Create a copy for insertion to avoid ObjectId mutation
+    insert_dict = {**client_dict}
+    await db.clients.insert_one(insert_dict)
     
     # Auto-create HDD record with deletion date (wedding date + 6 months)
     try:
@@ -362,7 +364,8 @@ async def create_client(client_data: ClientCreate, user: dict = Depends(require_
     )
     hdd_dict = hdd_record.model_dump()
     hdd_dict["created_at"] = hdd_dict["created_at"].isoformat()
-    await db.hdd_records.insert_one(hdd_dict)
+    hdd_insert = {**hdd_dict}
+    await db.hdd_records.insert_one(hdd_insert)
     
     return client_dict
 
