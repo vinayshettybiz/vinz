@@ -307,7 +307,8 @@ async def create_user(user_data: UserCreate, user: dict = Depends(require_roles(
     user_dict["password_hash"] = hash_password(user_data.password)
     user_dict["created_at"] = user_dict["created_at"].isoformat()
     
-    await db.users.insert_one(user_dict)
+    insert_dict = {**user_dict}
+    await db.users.insert_one(insert_dict)
     return UserResponse(**user_dict)
 
 @api_router.put("/users/{user_id}")
