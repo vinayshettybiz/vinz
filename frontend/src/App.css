@@ -1,34 +1,131 @@
-.App-logo {
-    height: 40vmin;
-    pointer-events: none;
+/* Sidebar */
+.sidebar {
+    @apply fixed left-0 top-0 h-full w-64 border-r border-border bg-card/50 backdrop-blur-xl z-50;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-    .App-logo {
-        animation: App-logo-spin infinite 20s linear;
-    }
+.sidebar-nav-item {
+    @apply flex items-center gap-3 px-4 py-3 text-muted-foreground rounded-lg mx-2 transition-colors duration-150;
 }
 
-.App-header {
-    background-color: #0f0f10;
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    font-size: calc(10px + 2vmin);
-    color: white;
+.sidebar-nav-item:hover {
+    @apply bg-white/5 text-foreground;
 }
 
-.App-link {
-    color: #61dafb;
+.sidebar-nav-item.active {
+    @apply bg-primary/10 text-primary;
 }
 
-@keyframes App-logo-spin {
-    from {
-        transform: rotate(0deg);
-    }
-    to {
-        transform: rotate(360deg);
-    }
+/* Main Content */
+.main-content {
+    @apply pl-64 min-h-screen;
+}
+
+.content-container {
+    @apply max-w-7xl mx-auto p-8;
+}
+
+/* Page Header */
+.page-header {
+    @apply mb-8;
+}
+
+.page-title {
+    @apply text-3xl font-bold tracking-tight;
+}
+
+.page-description {
+    @apply text-muted-foreground mt-1;
+}
+
+/* Dashboard Cards */
+.stat-card {
+    @apply rounded-xl border border-border bg-card p-6;
+}
+
+.stat-value {
+    @apply text-3xl font-bold tracking-tight;
+}
+
+.stat-label {
+    @apply text-sm text-muted-foreground mt-1;
+}
+
+/* Data Tables */
+.data-table {
+    @apply w-full;
+}
+
+.data-table th {
+    @apply text-left text-xs font-medium text-muted-foreground uppercase tracking-wider py-3 px-4 border-b border-border;
+}
+
+.data-table td {
+    @apply py-4 px-4 border-b border-border/50;
+}
+
+.data-table tr {
+    @apply table-row-hover;
+}
+
+/* SLA Badges */
+.sla-badge {
+    @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold;
+}
+
+.sla-green {
+    @apply bg-emerald-500/15 text-emerald-400 border border-emerald-500/20;
+}
+
+.sla-yellow {
+    @apply bg-amber-500/15 text-amber-400 border border-amber-500/20;
+}
+
+.sla-red {
+    @apply bg-rose-500/15 text-rose-400 border border-rose-500/20;
+}
+
+/* Status Pills */
+.status-pill {
+    @apply inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium;
+}
+
+/* Form Inputs */
+.form-input {
+    @apply bg-secondary/50 border-transparent focus:border-primary focus:ring-1 focus:ring-primary transition-all;
+}
+
+/* Modal/Dialog */
+.modal-overlay {
+    @apply fixed inset-0 bg-black/60 backdrop-blur-sm z-50;
+}
+
+.modal-content {
+    @apply bg-card border border-border rounded-xl shadow-2xl;
+}
+
+/* Notification Badge */
+.notification-badge {
+    @apply absolute -top-1 -right-1 w-5 h-5 bg-rose-500 text-white text-xs font-bold rounded-full flex items-center justify-center;
+}
+
+/* Loading States */
+.skeleton {
+    @apply animate-pulse bg-secondary rounded;
+}
+
+/* Empty State */
+.empty-state {
+    @apply text-center py-12;
+}
+
+.empty-state-icon {
+    @apply w-16 h-16 mx-auto text-muted-foreground/30 mb-4;
+}
+
+.empty-state-title {
+    @apply text-lg font-semibold text-foreground mb-2;
+}
+
+.empty-state-description {
+    @apply text-muted-foreground;
 }

@@ -1,0 +1,428 @@
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { clientAPI } from '../lib/api';
+import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
+import { Badge } from '../components/ui/badge';
+import { Checkbox } from '../components/ui/checkbox';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '../components/ui/dialog';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../components/ui/select';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '../components/ui/table';
+import { Plus, Search, Pencil, Trash2, Eye } from 'lucide-react';
+import { formatDate, statusLabels, eventTypes, cn } from '../lib/utils';
+import { toast } from 'sonner';
+
+const initialClientState = {
+  name: '',
+  wedding_date: '',
+  event_type: 'Wedding',
+  phone: '',
+  email: '',
+  sales_person: '',
+  package_type: '',
+  deliverables: {
+    candid_photos: false,
+    candid_film: false,
+    reels: false,
+    albums: false,
+  },
+  notes: '',
+};
+
+export default function ClientsPage() {
+  const { isManager, isAdmin } = useAuth();
+  const navigate = useNavigate();
+  const [clients, setClients] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [showDialog, setShowDialog] = useState(false);
+  const [editingClient, setEditingClient] = useState(null);
+  const [formData, setFormData] = useState(initialClientState);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    fetchClients();
+  }, []);
+
+  const fetchClients = async () => {
+    try {
+      const response = await clientAPI.getAll();
+      setClients(response.data);
+    } catch (error) {
+      toast.error('Failed to load clients');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleOpenDialog = (client = null) => {
+    if (client) {
+      setEditingClient(client);
+      setFormData(client);
+    } else {
+      setEditingClient(null);
+      setFormData(initialClientState);
+    }
+    setShowDialog(true);
+  };
+
+  const handleCloseDialog = () => {
+    setShowDialog(false);
+    setEditingClient(null);
+    setFormData(initialClientState);
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+
+    try {
+      if (editingClient) {
+        await clientAPI.update(editingClient.id, formData);
+        toast.success('Client updated successfully');
+      } else {
+        await clientAPI.create(formData);
+        toast.success('Client created successfully');
+      }
+      handleCloseDialog();
+      fetchClients();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to save client');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async (id) => {
+    if (!window.confirm('Are you sure you want to delete this client? This will also delete all related tasks and records.')) {
+      return;
+    }
+
+    try {
+      await clientAPI.delete(id);
+      toast.success('Client deleted');
+      fetchClients();
+    } catch (error) {
+      toast.error('Failed to delete client');
+    }
+  };
+
+  const filteredClients = clients.filter(
+    (client) =>
+      client.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      client.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      client.phone.includes(searchTerm)
+  );
+
+  const getStatusBadge = (status) => {
+    const colorMap = {
+      shoot_completed: 'bg-blue-500/15 text-blue-400 border-blue-500/20',
+      post_production: 'bg-amber-500/15 text-amber-400 border-amber-500/20',
+      partially_delivered: 'bg-purple-500/15 text-purple-400 border-purple-500/20',
+      fully_delivered: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/20',
+      closed: 'bg-zinc-500/15 text-zinc-400 border-zinc-500/20',
+    };
+    return (
+      <Badge variant="outline" className={cn('text-xs', colorMap[status])}>
+        {statusLabels[status] || status}
+      </Badge>
+    );
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6 animate-fade-in" data-testid="clients-page">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="page-title">Clients</h1>
+          <p className="page-description">Manage your client records</p>
+        </div>
+        {isManager() && (
+          <Button onClick={() => handleOpenDialog()} className="btn-glow" data-testid="add-client-btn">
+            <Plus className="w-4 h-4 mr-2" />
+            Add Client
+          </Button>
+        )}
+      </div>
+
+      {/* Search */}
+      <div className="relative max-w-md">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+        <Input
+          placeholder="Search clients..."
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          className="pl-10 bg-secondary/50"
+          data-testid="search-clients-input"
+        />
+      </div>
+
+      {/* Clients Table */}
+      <Card>
+        <CardContent className="p-0">
+          {filteredClients.length === 0 ? (
+            <div className="empty-state py-16">
+              <p className="empty-state-title">No clients found</p>
+              <p className="empty-state-description">
+                {searchTerm ? 'Try a different search term' : 'Add your first client to get started'}
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Wedding Date</TableHead>
+                    <TableHead>Event Type</TableHead>
+                    <TableHead>Contact</TableHead>
+                    <TableHead>Package</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredClients.map((client) => (
+                    <TableRow key={client.id} className="table-row-hover" data-testid={`client-row-${client.id}`}>
+                      <TableCell className="font-medium">{client.name}</TableCell>
+                      <TableCell>{formatDate(client.wedding_date)}</TableCell>
+                      <TableCell>{client.event_type}</TableCell>
+                      <TableCell>
+                        <div className="text-sm">
+                          <p>{client.phone}</p>
+                          <p className="text-muted-foreground text-xs">{client.email}</p>
+                        </div>
+                      </TableCell>
+                      <TableCell>{client.package_type || '-'}</TableCell>
+                      <TableCell>{getStatusBadge(client.status)}</TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => navigate(`/clients/${client.id}`)}
+                            data-testid={`view-client-${client.id}`}
+                          >
+                            <Eye className="w-4 h-4" />
+                          </Button>
+                          {isManager() && (
+                            <>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => handleOpenDialog(client)}
+                                data-testid={`edit-client-${client.id}`}
+                              >
+                                <Pencil className="w-4 h-4" />
+                              </Button>
+                              {isAdmin() && (
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => handleDelete(client.id)}
+                                  className="text-destructive hover:text-destructive"
+                                  data-testid={`delete-client-${client.id}`}
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </Button>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Add/Edit Dialog */}
+      <Dialog open={showDialog} onOpenChange={setShowDialog}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{editingClient ? 'Edit Client' : 'Add New Client'}</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleSubmit} className="space-y-6">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="name">Client Name *</Label>
+                <Input
+                  id="name"
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  required
+                  data-testid="client-name-input"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="wedding_date">Wedding Date *</Label>
+                <Input
+                  id="wedding_date"
+                  type="date"
+                  value={formData.wedding_date}
+                  onChange={(e) => setFormData({ ...formData, wedding_date: e.target.value })}
+                  required
+                  data-testid="client-wedding-date-input"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="event_type">Event Type</Label>
+                <Select
+                  value={formData.event_type}
+                  onValueChange={(value) => setFormData({ ...formData, event_type: value })}
+                >
+                  <SelectTrigger data-testid="client-event-type-select">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {eventTypes.map((type) => (
+                      <SelectItem key={type} value={type}>
+                        {type}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="phone">Phone *</Label>
+                <Input
+                  id="phone"
+                  value={formData.phone}
+                  onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                  required
+                  data-testid="client-phone-input"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="email">Email *</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  value={formData.email}
+                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                  required
+                  data-testid="client-email-input"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="sales_person">Sales Person</Label>
+                <Input
+                  id="sales_person"
+                  value={formData.sales_person}
+                  onChange={(e) => setFormData({ ...formData, sales_person: e.target.value })}
+                  data-testid="client-sales-person-input"
+                />
+              </div>
+              <div className="col-span-2 space-y-2">
+                <Label htmlFor="package_type">Package Type</Label>
+                <Input
+                  id="package_type"
+                  value={formData.package_type}
+                  onChange={(e) => setFormData({ ...formData, package_type: e.target.value })}
+                  placeholder="e.g., Premium, Gold, Silver"
+                  data-testid="client-package-input"
+                />
+              </div>
+            </div>
+
+            {/* Deliverables */}
+            <div className="space-y-3">
+              <Label>Deliverables Included</Label>
+              <div className="grid grid-cols-2 gap-4">
+                {[
+                  { key: 'candid_photos', label: 'Candid Photos' },
+                  { key: 'candid_film', label: 'Candid Film' },
+                  { key: 'reels', label: 'Reels' },
+                  { key: 'albums', label: 'Albums' },
+                ].map((item) => (
+                  <div key={item.key} className="flex items-center space-x-2">
+                    <Checkbox
+                      id={item.key}
+                      checked={formData.deliverables[item.key]}
+                      onCheckedChange={(checked) =>
+                        setFormData({
+                          ...formData,
+                          deliverables: { ...formData.deliverables, [item.key]: checked },
+                        })
+                      }
+                      data-testid={`deliverable-${item.key}`}
+                    />
+                    <Label htmlFor={item.key} className="text-sm font-normal">
+                      {item.label}
+                    </Label>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Status (only for editing) */}
+            {editingClient && (
+              <div className="space-y-2">
+                <Label>Status</Label>
+                <Select
+                  value={formData.status}
+                  onValueChange={(value) => setFormData({ ...formData, status: value })}
+                >
+                  <SelectTrigger data-testid="client-status-select">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {['shoot_completed', 'post_production', 'partially_delivered', 'fully_delivered', 'closed'].map(
+                      (status) => (
+                        <SelectItem key={status} value={status}>
+                          {statusLabels[status]}
+                        </SelectItem>
+                      )
+                    )}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={handleCloseDialog}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={saving} data-testid="save-client-btn">
+                {saving ? 'Saving...' : editingClient ? 'Update Client' : 'Create Client'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

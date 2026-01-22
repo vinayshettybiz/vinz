@@ -1,15 +1,17 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, status
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
 from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
+from pydantic import BaseModel, Field, ConfigDict, EmailStr
+from typing import List, Optional
 import uuid
-from datetime import datetime, timezone
-
+from datetime import datetime, timezone, timedelta
+import jwt
+import bcrypt
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -19,52 +21,840 @@ mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
-app = FastAPI()
+# JWT Configuration
+JWT_SECRET = os.environ.get('JWT_SECRET', 'lightbucket-crm-secret-key-2024')
+JWT_ALGORITHM = "HS256"
+JWT_EXPIRATION_HOURS = 24
+
+security = HTTPBearer()
+
+# Create the main app
+app = FastAPI(title="Lightbucket CRM API")
 
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
+# ============== MODELS ==============
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
+# User Roles
+ROLES = ["admin", "crm_manager", "photo_editor", "video_editor", "album_designer", "accounts"]
+
+class UserBase(BaseModel):
+    email: EmailStr
+    name: str
+    role: str
+    phone: Optional[str] = None
+    is_active: bool = True
+
+class UserCreate(BaseModel):
+    email: EmailStr
+    name: str
+    password: str
+    role: str
+    phone: Optional[str] = None
+
+class UserLogin(BaseModel):
+    email: EmailStr
+    password: str
+
+class User(UserBase):
+    model_config = ConfigDict(extra="ignore")
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
+class UserResponse(BaseModel):
+    id: str
+    email: str
+    name: str
+    role: str
+    phone: Optional[str] = None
+    is_active: bool
 
-# Add your routes to the router instead of directly to app
-@api_router.get("/")
-async def root():
-    return {"message": "Hello World"}
+# Client Models
+class DeliverableStatus(BaseModel):
+    candid_photos: bool = False
+    candid_film: bool = False
+    reels: bool = False
+    albums: bool = False
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
+class ClientBase(BaseModel):
+    name: str
+    wedding_date: str
+    event_type: str  # Wedding / Reception / Multiple days
+    phone: str
+    email: EmailStr
+    sales_person: str
+    package_type: str
+    deliverables: DeliverableStatus
+    notes: Optional[str] = None
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
+class ClientCreate(ClientBase):
+    pass
+
+class Client(ClientBase):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    status: str = "shoot_completed"  # shoot_completed, post_production, partially_delivered, fully_delivered, closed
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+# Photo Task Models
+class PhotoTaskBase(BaseModel):
+    client_id: str
+    total_photos_shot: int
+    photos_selected: int
+    assigned_editor_id: Optional[str] = None
+    assigned_editor_name: Optional[str] = None
+    delivery_deadline: Optional[str] = None
+    notes: Optional[str] = None
+
+class PhotoTaskCreate(PhotoTaskBase):
+    pass
+
+class PhotoTask(PhotoTaskBase):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    status: str = "not_started"  # not_started, in_progress, review, completed
+    start_date: Optional[str] = None
+    completed_date: Optional[str] = None
+    revision_count: int = 0
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+# Video Task Models
+class VideoTaskBase(BaseModel):
+    client_id: str
+    video_type: str  # film, reel, teaser, long_film
+    assigned_editor_id: Optional[str] = None
+    assigned_editor_name: Optional[str] = None
+    delivery_deadline: Optional[str] = None
+    notes: Optional[str] = None
+
+class VideoTaskCreate(VideoTaskBase):
+    pass
+
+class VideoTask(VideoTaskBase):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    status: str = "not_started"  # not_started, rough_cut, music_lock, color_grade, final_export, completed
+    start_date: Optional[str] = None
+    completed_date: Optional[str] = None
+    revision_count: int = 0
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+# Album Models
+class AlbumBase(BaseModel):
+    client_id: str
+    album_type: str  # premium, coffee_table, parent_album
+    album_size: str
+    pages: int
+    assigned_designer_id: Optional[str] = None
+    assigned_designer_name: Optional[str] = None
+    notes: Optional[str] = None
+
+class AlbumCreate(AlbumBase):
+    pass
+
+class Album(AlbumBase):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    status: str = "client_selection_pending"  # client_selection_pending, designing, client_review, changes_requested, approved, sent_for_printing, received_from_printer, delivered, completed
+    revision_count: int = 0
+    delay_reason: Optional[str] = None  # client_delay, internal_delay, vendor_delay
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+# HDD Record Models
+class HDDRecordBase(BaseModel):
+    client_id: str
+    hdd_provided: bool = False
+    hdd_returned: bool = False
+    date_returned: Optional[str] = None
+    storage_location: Optional[str] = None
+    notes: Optional[str] = None
+
+class HDDRecordCreate(HDDRecordBase):
+    pass
+
+class HDDRecord(HDDRecordBase):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    data_deletion_date: Optional[str] = None
+    data_purged: bool = False
+    purge_confirmed_by: Optional[str] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+# Notification Model
+class Notification(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    type: str  # sla_breach, album_pending, feedback_pending, hdd_not_returned, data_deletion
+    message: str
+    client_id: Optional[str] = None
+    client_name: Optional[str] = None
+    is_read: bool = False
+    priority: str = "medium"  # low, medium, high
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+# ============== AUTH HELPERS ==============
+
+def hash_password(password: str) -> str:
+    return bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
+
+def verify_password(password: str, hashed: str) -> bool:
+    return bcrypt.checkpw(password.encode('utf-8'), hashed.encode('utf-8'))
+
+def create_token(user_id: str, email: str, role: str) -> str:
+    payload = {
+        "user_id": user_id,
+        "email": email,
+        "role": role,
+        "exp": datetime.now(timezone.utc) + timedelta(hours=JWT_EXPIRATION_HOURS)
+    }
+    return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
+
+async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
+    try:
+        token = credentials.credentials
+        payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+        user = await db.users.find_one({"id": payload["user_id"]}, {"_id": 0})
+        if not user:
+            raise HTTPException(status_code=401, detail="User not found")
+        return user
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(status_code=401, detail="Token expired")
+    except jwt.InvalidTokenError:
+        raise HTTPException(status_code=401, detail="Invalid token")
+
+def require_roles(allowed_roles: List[str]):
+    async def role_checker(user: dict = Depends(get_current_user)):
+        if user["role"] not in allowed_roles:
+            raise HTTPException(status_code=403, detail="Insufficient permissions")
+        return user
+    return role_checker
+
+# ============== AUTH ROUTES ==============
+
+@api_router.post("/auth/register")
+async def register(user_data: UserCreate):
+    # Check if user exists
+    existing = await db.users.find_one({"email": user_data.email})
+    if existing:
+        raise HTTPException(status_code=400, detail="Email already registered")
     
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
+    if user_data.role not in ROLES:
+        raise HTTPException(status_code=400, detail=f"Invalid role. Must be one of: {ROLES}")
     
-    return status_checks
+    user = User(
+        email=user_data.email,
+        name=user_data.name,
+        role=user_data.role,
+        phone=user_data.phone
+    )
+    user_dict = user.model_dump()
+    user_dict["password_hash"] = hash_password(user_data.password)
+    user_dict["created_at"] = user_dict["created_at"].isoformat()
+    
+    await db.users.insert_one(user_dict)
+    
+    token = create_token(user.id, user.email, user.role)
+    return {"token": token, "user": UserResponse(**user_dict)}
+
+@api_router.post("/auth/login")
+async def login(credentials: UserLogin):
+    user = await db.users.find_one({"email": credentials.email}, {"_id": 0})
+    if not user or not verify_password(credentials.password, user.get("password_hash", "")):
+        raise HTTPException(status_code=401, detail="Invalid credentials")
+    
+    if not user.get("is_active", True):
+        raise HTTPException(status_code=401, detail="Account is disabled")
+    
+    token = create_token(user["id"], user["email"], user["role"])
+    return {"token": token, "user": UserResponse(**user)}
+
+@api_router.get("/auth/me", response_model=UserResponse)
+async def get_me(user: dict = Depends(get_current_user)):
+    return UserResponse(**user)
+
+# ============== USER ROUTES ==============
+
+@api_router.get("/users", response_model=List[UserResponse])
+async def get_users(user: dict = Depends(require_roles(["admin", "crm_manager"]))):
+    users = await db.users.find({}, {"_id": 0, "password_hash": 0}).to_list(1000)
+    return [UserResponse(**u) for u in users]
+
+@api_router.get("/users/editors")
+async def get_editors(user: dict = Depends(get_current_user)):
+    """Get all editors (photo, video, album) for assignment dropdowns"""
+    editors = await db.users.find(
+        {"role": {"$in": ["photo_editor", "video_editor", "album_designer"]}},
+        {"_id": 0, "password_hash": 0}
+    ).to_list(1000)
+    return editors
+
+@api_router.post("/users", response_model=UserResponse)
+async def create_user(user_data: UserCreate, user: dict = Depends(require_roles(["admin"]))):
+    existing = await db.users.find_one({"email": user_data.email})
+    if existing:
+        raise HTTPException(status_code=400, detail="Email already registered")
+    
+    new_user = User(
+        email=user_data.email,
+        name=user_data.name,
+        role=user_data.role,
+        phone=user_data.phone
+    )
+    user_dict = new_user.model_dump()
+    user_dict["password_hash"] = hash_password(user_data.password)
+    user_dict["created_at"] = user_dict["created_at"].isoformat()
+    
+    await db.users.insert_one(user_dict)
+    return UserResponse(**user_dict)
+
+@api_router.put("/users/{user_id}")
+async def update_user(user_id: str, updates: dict, user: dict = Depends(require_roles(["admin"]))):
+    updates.pop("password_hash", None)
+    updates.pop("id", None)
+    result = await db.users.update_one({"id": user_id}, {"$set": updates})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="User not found")
+    updated = await db.users.find_one({"id": user_id}, {"_id": 0, "password_hash": 0})
+    return updated
+
+@api_router.delete("/users/{user_id}")
+async def delete_user(user_id: str, user: dict = Depends(require_roles(["admin"]))):
+    result = await db.users.delete_one({"id": user_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="User not found")
+    return {"message": "User deleted"}
+
+# ============== CLIENT ROUTES ==============
+
+@api_router.get("/clients")
+async def get_clients(user: dict = Depends(get_current_user)):
+    clients = await db.clients.find({}, {"_id": 0}).to_list(1000)
+    return clients
+
+@api_router.get("/clients/{client_id}")
+async def get_client(client_id: str, user: dict = Depends(get_current_user)):
+    client = await db.clients.find_one({"id": client_id}, {"_id": 0})
+    if not client:
+        raise HTTPException(status_code=404, detail="Client not found")
+    return client
+
+@api_router.post("/clients")
+async def create_client(client_data: ClientCreate, user: dict = Depends(require_roles(["admin", "crm_manager"]))):
+    client = Client(**client_data.model_dump())
+    client_dict = client.model_dump()
+    client_dict["created_at"] = client_dict["created_at"].isoformat()
+    client_dict["updated_at"] = client_dict["updated_at"].isoformat()
+    
+    await db.clients.insert_one(client_dict)
+    
+    # Auto-create HDD record with deletion date (wedding date + 6 months)
+    try:
+        wedding_dt = datetime.strptime(client_data.wedding_date, "%Y-%m-%d")
+        deletion_date = (wedding_dt + timedelta(days=180)).strftime("%Y-%m-%d")
+    except:
+        deletion_date = None
+    
+    hdd_record = HDDRecord(
+        client_id=client.id,
+        data_deletion_date=deletion_date
+    )
+    hdd_dict = hdd_record.model_dump()
+    hdd_dict["created_at"] = hdd_dict["created_at"].isoformat()
+    await db.hdd_records.insert_one(hdd_dict)
+    
+    return client_dict
+
+@api_router.put("/clients/{client_id}")
+async def update_client(client_id: str, updates: dict, user: dict = Depends(require_roles(["admin", "crm_manager"]))):
+    updates.pop("id", None)
+    updates["updated_at"] = datetime.now(timezone.utc).isoformat()
+    result = await db.clients.update_one({"id": client_id}, {"$set": updates})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Client not found")
+    updated = await db.clients.find_one({"id": client_id}, {"_id": 0})
+    return updated
+
+@api_router.delete("/clients/{client_id}")
+async def delete_client(client_id: str, user: dict = Depends(require_roles(["admin"]))):
+    result = await db.clients.delete_one({"id": client_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Client not found")
+    # Also delete related records
+    await db.photo_tasks.delete_many({"client_id": client_id})
+    await db.video_tasks.delete_many({"client_id": client_id})
+    await db.albums.delete_many({"client_id": client_id})
+    await db.hdd_records.delete_many({"client_id": client_id})
+    return {"message": "Client and related records deleted"}
+
+# ============== PHOTO TASK ROUTES ==============
+
+@api_router.get("/photo-tasks")
+async def get_photo_tasks(user: dict = Depends(get_current_user)):
+    query = {}
+    # Photo editors only see their assigned tasks
+    if user["role"] == "photo_editor":
+        query["assigned_editor_id"] = user["id"]
+    
+    tasks = await db.photo_tasks.find(query, {"_id": 0}).to_list(1000)
+    # Enrich with client info
+    for task in tasks:
+        client = await db.clients.find_one({"id": task["client_id"]}, {"_id": 0, "name": 1, "wedding_date": 1})
+        task["client_name"] = client.get("name") if client else "Unknown"
+        task["wedding_date"] = client.get("wedding_date") if client else None
+    return tasks
+
+@api_router.get("/photo-tasks/{task_id}")
+async def get_photo_task(task_id: str, user: dict = Depends(get_current_user)):
+    task = await db.photo_tasks.find_one({"id": task_id}, {"_id": 0})
+    if not task:
+        raise HTTPException(status_code=404, detail="Task not found")
+    return task
+
+@api_router.post("/photo-tasks")
+async def create_photo_task(task_data: PhotoTaskCreate, user: dict = Depends(require_roles(["admin", "crm_manager"]))):
+    # Verify client exists
+    client = await db.clients.find_one({"id": task_data.client_id})
+    if not client:
+        raise HTTPException(status_code=404, detail="Client not found")
+    
+    task = PhotoTask(**task_data.model_dump())
+    
+    # Set default deadline to 30 days from now if not provided
+    if not task.delivery_deadline:
+        task.delivery_deadline = (datetime.now(timezone.utc) + timedelta(days=30)).strftime("%Y-%m-%d")
+    
+    if task_data.assigned_editor_id:
+        task.start_date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    
+    task_dict = task.model_dump()
+    task_dict["created_at"] = task_dict["created_at"].isoformat()
+    await db.photo_tasks.insert_one(task_dict)
+    return task_dict
+
+@api_router.put("/photo-tasks/{task_id}")
+async def update_photo_task(task_id: str, updates: dict, user: dict = Depends(get_current_user)):
+    # Photo editors can only update status of their tasks
+    if user["role"] == "photo_editor":
+        task = await db.photo_tasks.find_one({"id": task_id})
+        if not task or task.get("assigned_editor_id") != user["id"]:
+            raise HTTPException(status_code=403, detail="Not authorized")
+        # Only allow status update
+        updates = {"status": updates.get("status")} if "status" in updates else {}
+    
+    updates.pop("id", None)
+    
+    # Set start date when editor is assigned
+    if updates.get("assigned_editor_id") and updates.get("assigned_editor_id") != "":
+        existing = await db.photo_tasks.find_one({"id": task_id})
+        if existing and not existing.get("start_date"):
+            updates["start_date"] = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    
+    # Set completed date when status changes to completed
+    if updates.get("status") == "completed":
+        updates["completed_date"] = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    
+    result = await db.photo_tasks.update_one({"id": task_id}, {"$set": updates})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Task not found")
+    updated = await db.photo_tasks.find_one({"id": task_id}, {"_id": 0})
+    return updated
+
+@api_router.delete("/photo-tasks/{task_id}")
+async def delete_photo_task(task_id: str, user: dict = Depends(require_roles(["admin", "crm_manager"]))):
+    result = await db.photo_tasks.delete_one({"id": task_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Task not found")
+    return {"message": "Task deleted"}
+
+# ============== VIDEO TASK ROUTES ==============
+
+@api_router.get("/video-tasks")
+async def get_video_tasks(user: dict = Depends(get_current_user)):
+    query = {}
+    if user["role"] == "video_editor":
+        query["assigned_editor_id"] = user["id"]
+    
+    tasks = await db.video_tasks.find(query, {"_id": 0}).to_list(1000)
+    for task in tasks:
+        client = await db.clients.find_one({"id": task["client_id"]}, {"_id": 0, "name": 1, "wedding_date": 1})
+        task["client_name"] = client.get("name") if client else "Unknown"
+        task["wedding_date"] = client.get("wedding_date") if client else None
+    return tasks
+
+@api_router.post("/video-tasks")
+async def create_video_task(task_data: VideoTaskCreate, user: dict = Depends(require_roles(["admin", "crm_manager"]))):
+    client = await db.clients.find_one({"id": task_data.client_id})
+    if not client:
+        raise HTTPException(status_code=404, detail="Client not found")
+    
+    task = VideoTask(**task_data.model_dump())
+    
+    if not task.delivery_deadline:
+        task.delivery_deadline = (datetime.now(timezone.utc) + timedelta(days=60)).strftime("%Y-%m-%d")
+    
+    if task_data.assigned_editor_id:
+        task.start_date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    
+    task_dict = task.model_dump()
+    task_dict["created_at"] = task_dict["created_at"].isoformat()
+    await db.video_tasks.insert_one(task_dict)
+    return task_dict
+
+@api_router.put("/video-tasks/{task_id}")
+async def update_video_task(task_id: str, updates: dict, user: dict = Depends(get_current_user)):
+    if user["role"] == "video_editor":
+        task = await db.video_tasks.find_one({"id": task_id})
+        if not task or task.get("assigned_editor_id") != user["id"]:
+            raise HTTPException(status_code=403, detail="Not authorized")
+        updates = {"status": updates.get("status")} if "status" in updates else {}
+    
+    updates.pop("id", None)
+    
+    if updates.get("assigned_editor_id") and updates.get("assigned_editor_id") != "":
+        existing = await db.video_tasks.find_one({"id": task_id})
+        if existing and not existing.get("start_date"):
+            updates["start_date"] = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    
+    if updates.get("status") == "completed":
+        updates["completed_date"] = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    
+    result = await db.video_tasks.update_one({"id": task_id}, {"$set": updates})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Task not found")
+    updated = await db.video_tasks.find_one({"id": task_id}, {"_id": 0})
+    return updated
+
+@api_router.delete("/video-tasks/{task_id}")
+async def delete_video_task(task_id: str, user: dict = Depends(require_roles(["admin", "crm_manager"]))):
+    result = await db.video_tasks.delete_one({"id": task_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Task not found")
+    return {"message": "Task deleted"}
+
+# ============== ALBUM ROUTES ==============
+
+@api_router.get("/albums")
+async def get_albums(user: dict = Depends(get_current_user)):
+    query = {}
+    if user["role"] == "album_designer":
+        query["assigned_designer_id"] = user["id"]
+    
+    albums = await db.albums.find(query, {"_id": 0}).to_list(1000)
+    for album in albums:
+        client = await db.clients.find_one({"id": album["client_id"]}, {"_id": 0, "name": 1, "wedding_date": 1})
+        album["client_name"] = client.get("name") if client else "Unknown"
+        album["wedding_date"] = client.get("wedding_date") if client else None
+    return albums
+
+@api_router.post("/albums")
+async def create_album(album_data: AlbumCreate, user: dict = Depends(require_roles(["admin", "crm_manager"]))):
+    client = await db.clients.find_one({"id": album_data.client_id})
+    if not client:
+        raise HTTPException(status_code=404, detail="Client not found")
+    
+    album = Album(**album_data.model_dump())
+    album_dict = album.model_dump()
+    album_dict["created_at"] = album_dict["created_at"].isoformat()
+    await db.albums.insert_one(album_dict)
+    return album_dict
+
+@api_router.put("/albums/{album_id}")
+async def update_album(album_id: str, updates: dict, user: dict = Depends(get_current_user)):
+    if user["role"] == "album_designer":
+        album = await db.albums.find_one({"id": album_id})
+        if not album or album.get("assigned_designer_id") != user["id"]:
+            raise HTTPException(status_code=403, detail="Not authorized")
+        updates = {"status": updates.get("status")} if "status" in updates else {}
+    
+    updates.pop("id", None)
+    result = await db.albums.update_one({"id": album_id}, {"$set": updates})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Album not found")
+    updated = await db.albums.find_one({"id": album_id}, {"_id": 0})
+    return updated
+
+@api_router.delete("/albums/{album_id}")
+async def delete_album(album_id: str, user: dict = Depends(require_roles(["admin", "crm_manager"]))):
+    result = await db.albums.delete_one({"id": album_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Album not found")
+    return {"message": "Album deleted"}
+
+# ============== HDD ROUTES ==============
+
+@api_router.get("/hdd-records")
+async def get_hdd_records(user: dict = Depends(get_current_user)):
+    records = await db.hdd_records.find({}, {"_id": 0}).to_list(1000)
+    for record in records:
+        client = await db.clients.find_one({"id": record["client_id"]}, {"_id": 0, "name": 1, "wedding_date": 1})
+        record["client_name"] = client.get("name") if client else "Unknown"
+        record["wedding_date"] = client.get("wedding_date") if client else None
+    return records
+
+@api_router.put("/hdd-records/{record_id}")
+async def update_hdd_record(record_id: str, updates: dict, user: dict = Depends(require_roles(["admin", "crm_manager", "accounts"]))):
+    updates.pop("id", None)
+    
+    if updates.get("hdd_returned") and not updates.get("date_returned"):
+        updates["date_returned"] = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    
+    result = await db.hdd_records.update_one({"id": record_id}, {"$set": updates})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Record not found")
+    updated = await db.hdd_records.find_one({"id": record_id}, {"_id": 0})
+    return updated
+
+@api_router.post("/hdd-records/{record_id}/confirm-purge")
+async def confirm_data_purge(record_id: str, user: dict = Depends(require_roles(["admin"]))):
+    result = await db.hdd_records.update_one(
+        {"id": record_id},
+        {"$set": {"data_purged": True, "purge_confirmed_by": user["name"]}}
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Record not found")
+    return {"message": "Data purge confirmed"}
+
+# ============== NOTIFICATIONS ==============
+
+@api_router.get("/notifications")
+async def get_notifications(user: dict = Depends(get_current_user)):
+    notifications = await db.notifications.find({}, {"_id": 0}).sort("created_at", -1).to_list(100)
+    return notifications
+
+@api_router.put("/notifications/{notification_id}/read")
+async def mark_notification_read(notification_id: str, user: dict = Depends(get_current_user)):
+    result = await db.notifications.update_one({"id": notification_id}, {"$set": {"is_read": True}})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Notification not found")
+    return {"message": "Marked as read"}
+
+@api_router.post("/notifications/mark-all-read")
+async def mark_all_notifications_read(user: dict = Depends(get_current_user)):
+    await db.notifications.update_many({}, {"$set": {"is_read": True}})
+    return {"message": "All marked as read"}
+
+# ============== DASHBOARD & REPORTS ==============
+
+@api_router.get("/dashboard/stats")
+async def get_dashboard_stats(user: dict = Depends(get_current_user)):
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    
+    # Client stats
+    total_clients = await db.clients.count_documents({})
+    active_clients = await db.clients.count_documents({"status": {"$in": ["shoot_completed", "post_production", "partially_delivered"]}})
+    
+    # Photo task stats
+    photo_tasks = await db.photo_tasks.find({}, {"_id": 0}).to_list(1000)
+    photo_pending = sum(1 for t in photo_tasks if t["status"] != "completed")
+    photo_overdue = sum(1 for t in photo_tasks if t["status"] != "completed" and t.get("delivery_deadline") and t["delivery_deadline"] < today)
+    
+    # Video task stats
+    video_tasks = await db.video_tasks.find({}, {"_id": 0}).to_list(1000)
+    video_pending = sum(1 for t in video_tasks if t["status"] != "completed")
+    video_overdue = sum(1 for t in video_tasks if t["status"] != "completed" and t.get("delivery_deadline") and t["delivery_deadline"] < today)
+    
+    # Album stats
+    albums = await db.albums.find({}, {"_id": 0}).to_list(1000)
+    albums_pending = sum(1 for a in albums if a["status"] != "completed")
+    
+    # HDD stats
+    hdd_records = await db.hdd_records.find({}, {"_id": 0}).to_list(1000)
+    hdd_pending_return = sum(1 for r in hdd_records if r.get("hdd_provided") and not r.get("hdd_returned"))
+    
+    # Upcoming deletions (within 30 days)
+    thirty_days = (datetime.now(timezone.utc) + timedelta(days=30)).strftime("%Y-%m-%d")
+    upcoming_deletions = sum(1 for r in hdd_records if r.get("data_deletion_date") and r["data_deletion_date"] <= thirty_days and not r.get("data_purged"))
+    
+    return {
+        "total_clients": total_clients,
+        "active_clients": active_clients,
+        "photo_pending": photo_pending,
+        "photo_overdue": photo_overdue,
+        "video_pending": video_pending,
+        "video_overdue": video_overdue,
+        "albums_pending": albums_pending,
+        "hdd_pending_return": hdd_pending_return,
+        "upcoming_deletions": upcoming_deletions
+    }
+
+@api_router.get("/dashboard/overview")
+async def get_dashboard_overview(user: dict = Depends(get_current_user)):
+    """Get comprehensive overview for main dashboard table"""
+    clients = await db.clients.find({}, {"_id": 0}).to_list(1000)
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    
+    overview = []
+    for client in clients:
+        client_id = client["id"]
+        
+        # Get photo tasks
+        photo_tasks = await db.photo_tasks.find({"client_id": client_id}, {"_id": 0}).to_list(100)
+        photo_status = "N/A"
+        photo_sla = "green"
+        if photo_tasks:
+            incomplete = [t for t in photo_tasks if t["status"] != "completed"]
+            if incomplete:
+                photo_status = incomplete[0]["status"]
+                deadline = incomplete[0].get("delivery_deadline")
+                if deadline:
+                    if deadline < today:
+                        photo_sla = "red"
+                    elif (datetime.strptime(deadline, "%Y-%m-%d") - datetime.strptime(today, "%Y-%m-%d")).days <= 5:
+                        photo_sla = "yellow"
+            else:
+                photo_status = "completed"
+        
+        # Get video tasks
+        video_tasks = await db.video_tasks.find({"client_id": client_id}, {"_id": 0}).to_list(100)
+        video_status = "N/A"
+        video_sla = "green"
+        if video_tasks:
+            incomplete = [t for t in video_tasks if t["status"] != "completed"]
+            if incomplete:
+                video_status = incomplete[0]["status"]
+                deadline = incomplete[0].get("delivery_deadline")
+                if deadline:
+                    if deadline < today:
+                        video_sla = "red"
+                    elif (datetime.strptime(deadline, "%Y-%m-%d") - datetime.strptime(today, "%Y-%m-%d")).days <= 5:
+                        video_sla = "yellow"
+            else:
+                video_status = "completed"
+        
+        # Get albums
+        albums = await db.albums.find({"client_id": client_id}, {"_id": 0}).to_list(100)
+        album_status = "N/A"
+        if albums:
+            incomplete = [a for a in albums if a["status"] != "completed"]
+            album_status = incomplete[0]["status"] if incomplete else "completed"
+        
+        # Get HDD record
+        hdd = await db.hdd_records.find_one({"client_id": client_id}, {"_id": 0})
+        hdd_delivered = hdd.get("hdd_returned") if hdd else False
+        
+        # Calculate overall SLA
+        overall_sla = "green"
+        if photo_sla == "red" or video_sla == "red":
+            overall_sla = "red"
+        elif photo_sla == "yellow" or video_sla == "yellow":
+            overall_sla = "yellow"
+        
+        # Count pending deliverables
+        pending_deliverables = []
+        if photo_status not in ["completed", "N/A"]:
+            pending_deliverables.append("Photos")
+        if video_status not in ["completed", "N/A"]:
+            pending_deliverables.append("Video")
+        if album_status not in ["completed", "N/A"]:
+            pending_deliverables.append("Album")
+        
+        overview.append({
+            "client_id": client_id,
+            "client_name": client["name"],
+            "wedding_date": client["wedding_date"],
+            "status": client["status"],
+            "deliverables_pending": pending_deliverables,
+            "photo_status": photo_status,
+            "photo_sla": photo_sla,
+            "video_status": video_status,
+            "video_sla": video_sla,
+            "album_status": album_status,
+            "hdd_delivered": hdd_delivered,
+            "overall_sla": overall_sla
+        })
+    
+    return overview
+
+@api_router.get("/reports/editor-productivity")
+async def get_editor_productivity(user: dict = Depends(require_roles(["admin", "crm_manager"]))):
+    """Get editor productivity stats"""
+    editors = await db.users.find(
+        {"role": {"$in": ["photo_editor", "video_editor", "album_designer"]}},
+        {"_id": 0}
+    ).to_list(100)
+    
+    productivity = []
+    for editor in editors:
+        editor_id = editor["id"]
+        
+        if editor["role"] == "photo_editor":
+            tasks = await db.photo_tasks.find({"assigned_editor_id": editor_id}, {"_id": 0}).to_list(1000)
+            completed = sum(1 for t in tasks if t["status"] == "completed")
+            in_progress = sum(1 for t in tasks if t["status"] != "completed")
+        elif editor["role"] == "video_editor":
+            tasks = await db.video_tasks.find({"assigned_editor_id": editor_id}, {"_id": 0}).to_list(1000)
+            completed = sum(1 for t in tasks if t["status"] == "completed")
+            in_progress = sum(1 for t in tasks if t["status"] != "completed")
+        else:
+            tasks = await db.albums.find({"assigned_designer_id": editor_id}, {"_id": 0}).to_list(1000)
+            completed = sum(1 for t in tasks if t["status"] == "completed")
+            in_progress = sum(1 for t in tasks if t["status"] != "completed")
+        
+        productivity.append({
+            "editor_id": editor_id,
+            "editor_name": editor["name"],
+            "role": editor["role"],
+            "total_assigned": len(tasks),
+            "completed": completed,
+            "in_progress": in_progress
+        })
+    
+    return productivity
+
+@api_router.get("/reports/sla-summary")
+async def get_sla_summary(user: dict = Depends(require_roles(["admin", "crm_manager"]))):
+    """Get SLA breach summary"""
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    
+    # Photo SLA
+    photo_tasks = await db.photo_tasks.find({"status": {"$ne": "completed"}}, {"_id": 0}).to_list(1000)
+    photo_overdue = sum(1 for t in photo_tasks if t.get("delivery_deadline") and t["delivery_deadline"] < today)
+    photo_warning = sum(1 for t in photo_tasks if t.get("delivery_deadline") and t["delivery_deadline"] >= today and (datetime.strptime(t["delivery_deadline"], "%Y-%m-%d") - datetime.strptime(today, "%Y-%m-%d")).days <= 5)
+    photo_on_track = len(photo_tasks) - photo_overdue - photo_warning
+    
+    # Video SLA
+    video_tasks = await db.video_tasks.find({"status": {"$ne": "completed"}}, {"_id": 0}).to_list(1000)
+    video_overdue = sum(1 for t in video_tasks if t.get("delivery_deadline") and t["delivery_deadline"] < today)
+    video_warning = sum(1 for t in video_tasks if t.get("delivery_deadline") and t["delivery_deadline"] >= today and (datetime.strptime(t["delivery_deadline"], "%Y-%m-%d") - datetime.strptime(today, "%Y-%m-%d")).days <= 5)
+    video_on_track = len(video_tasks) - video_overdue - video_warning
+    
+    return {
+        "photo": {
+            "total": len(photo_tasks),
+            "on_track": photo_on_track,
+            "warning": photo_warning,
+            "overdue": photo_overdue
+        },
+        "video": {
+            "total": len(video_tasks),
+            "on_track": video_on_track,
+            "warning": video_warning,
+            "overdue": video_overdue
+        }
+    }
+
+# ============== SEED DATA ==============
+
+@api_router.post("/seed")
+async def seed_data():
+    """Seed initial admin user"""
+    existing = await db.users.find_one({"email": "admin@lightbucket.com"})
+    if existing:
+        return {"message": "Admin already exists"}
+    
+    admin = User(
+        email="admin@lightbucket.com",
+        name="Admin User",
+        role="admin"
+    )
+    admin_dict = admin.model_dump()
+    admin_dict["password_hash"] = hash_password("admin123")
+    admin_dict["created_at"] = admin_dict["created_at"].isoformat()
+    
+    await db.users.insert_one(admin_dict)
+    return {"message": "Admin user created", "email": "admin@lightbucket.com", "password": "admin123"}
 
 # Include the router in the main app
 app.include_router(api_router)
