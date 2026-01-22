@@ -435,7 +435,8 @@ async def create_photo_task(task_data: PhotoTaskCreate, user: dict = Depends(req
     
     task_dict = task.model_dump()
     task_dict["created_at"] = task_dict["created_at"].isoformat()
-    await db.photo_tasks.insert_one(task_dict)
+    insert_dict = {**task_dict}
+    await db.photo_tasks.insert_one(insert_dict)
     return task_dict
 
 @api_router.put("/photo-tasks/{task_id}")
