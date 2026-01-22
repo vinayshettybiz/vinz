@@ -720,12 +720,38 @@ async def get_dashboard_overview(user: dict = Depends(get_current_user)):
     clients = await db.clients.find({}, {"_id": 0}).to_list(1000)
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     
+    if not clients:
+        return []
+    
+    # Batch fetch all related data to avoid N+1 queries
+    client_ids = [c["id"] for c in clients]
+    all_photo_tasks = await db.photo_tasks.find({"client_id": {"$in": client_ids}}, {"_id": 0}).to_list(10000)
+    all_video_tasks = await db.video_tasks.find({"client_id": {"$in": client_ids}}, {"_id": 0}).to_list(10000)
+    all_albums = await db.albums.find({"client_id": {"$in": client_ids}}, {"_id": 0}).to_list(10000)
+    all_hdd_records = await db.hdd_records.find({"client_id": {"$in": client_ids}}, {"_id": 0}).to_list(10000)
+    
+    # Group by client_id
+    from collections import defaultdict
+    photo_tasks_by_client = defaultdict(list)
+    for task in all_photo_tasks:
+        photo_tasks_by_client[task["client_id"]].append(task)
+    
+    video_tasks_by_client = defaultdict(list)
+    for task in all_video_tasks:
+        video_tasks_by_client[task["client_id"]].append(task)
+    
+    albums_by_client = defaultdict(list)
+    for album in all_albums:
+        albums_by_client[album["client_id"]].append(album)
+    
+    hdd_by_client = {r["client_id"]: r for r in all_hdd_records}
+    
     overview = []
     for client in clients:
         client_id = client["id"]
         
         # Get photo tasks
-        photo_tasks = await db.photo_tasks.find({"client_id": client_id}, {"_id": 0}).to_list(100)
+        photo_tasks = photo_tasks_by_client.get(client_id, [])
         photo_status = "N/A"
         photo_sla = "green"
         if photo_tasks:
@@ -742,7 +768,7 @@ async def get_dashboard_overview(user: dict = Depends(get_current_user)):
                 photo_status = "completed"
         
         # Get video tasks
-        video_tasks = await db.video_tasks.find({"client_id": client_id}, {"_id": 0}).to_list(100)
+        video_tasks = video_tasks_by_client.get(client_id, [])
         video_status = "N/A"
         video_sla = "green"
         if video_tasks:
@@ -759,14 +785,14 @@ async def get_dashboard_overview(user: dict = Depends(get_current_user)):
                 video_status = "completed"
         
         # Get albums
-        albums = await db.albums.find({"client_id": client_id}, {"_id": 0}).to_list(100)
+        albums = albums_by_client.get(client_id, [])
         album_status = "N/A"
         if albums:
             incomplete = [a for a in albums if a["status"] != "completed"]
             album_status = incomplete[0]["status"] if incomplete else "completed"
         
         # Get HDD record
-        hdd = await db.hdd_records.find_one({"client_id": client_id}, {"_id": 0})
+        hdd = hdd_by_client.get(client_id)
         hdd_delivered = hdd.get("hdd_returned") if hdd else False
         
         # Calculate overall SLA
