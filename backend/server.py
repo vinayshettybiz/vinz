@@ -253,7 +253,8 @@ async def register(user_data: UserCreate):
     user_dict["password_hash"] = hash_password(user_data.password)
     user_dict["created_at"] = user_dict["created_at"].isoformat()
     
-    await db.users.insert_one(user_dict)
+    insert_dict = {**user_dict}
+    await db.users.insert_one(insert_dict)
     
     token = create_token(user.id, user.email, user.role)
     return {"token": token, "user": UserResponse(**user_dict)}
