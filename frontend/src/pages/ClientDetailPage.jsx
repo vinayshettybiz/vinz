@@ -1,0 +1,580 @@
+import React, { useState, useEffect } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { clientAPI, photoTaskAPI, videoTaskAPI, albumAPI, hddAPI, userAPI } from '../lib/api';
+import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
+import { Badge } from '../components/ui/badge';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '../components/ui/dialog';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../components/ui/select';
+import {
+  ArrowLeft,
+  Camera,
+  Video,
+  BookOpen,
+  HardDrive,
+  Plus,
+  CheckCircle2,
+  Clock,
+  AlertTriangle,
+} from 'lucide-react';
+import { formatDate, statusLabels, daysRemaining, getSLAStatus, videoTypes, albumTypes, cn } from '../lib/utils';
+import { toast } from 'sonner';
+
+export default function ClientDetailPage() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const { isManager } = useAuth();
+  const [client, setClient] = useState(null);
+  const [photoTasks, setPhotoTasks] = useState([]);
+  const [videoTasks, setVideoTasks] = useState([]);
+  const [albums, setAlbums] = useState([]);
+  const [hddRecord, setHddRecord] = useState(null);
+  const [editors, setEditors] = useState([]);
+  const [loading, setLoading] = useState(true);
+  
+  // Dialog states
+  const [showPhotoDialog, setShowPhotoDialog] = useState(false);
+  const [showVideoDialog, setShowVideoDialog] = useState(false);
+  const [showAlbumDialog, setShowAlbumDialog] = useState(false);
+  const [photoForm, setPhotoForm] = useState({ total_photos_shot: '', photos_selected: '', assigned_editor_id: '', delivery_deadline: '' });
+  const [videoForm, setVideoForm] = useState({ video_type: 'film', assigned_editor_id: '', delivery_deadline: '' });
+  const [albumForm, setAlbumForm] = useState({ album_type: 'Premium', album_size: '12x36', pages: 40, assigned_designer_id: '' });
+
+  useEffect(() => {
+    fetchData();
+  }, [id]);
+
+  const fetchData = async () => {
+    try {
+      const [clientRes, photoRes, videoRes, albumRes, hddRes, editorsRes] = await Promise.all([
+        clientAPI.getOne(id),
+        photoTaskAPI.getAll(),
+        videoTaskAPI.getAll(),
+        albumAPI.getAll(),
+        hddAPI.getAll(),
+        userAPI.getEditors(),
+      ]);
+      
+      setClient(clientRes.data);
+      setPhotoTasks(photoRes.data.filter(t => t.client_id === id));
+      setVideoTasks(videoRes.data.filter(t => t.client_id === id));
+      setAlbums(albumRes.data.filter(a => a.client_id === id));
+      setHddRecord(hddRes.data.find(r => r.client_id === id));
+      setEditors(editorsRes.data);
+    } catch (error) {
+      toast.error('Failed to load client data');
+      navigate('/clients');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCreatePhotoTask = async (e) => {
+    e.preventDefault();
+    try {
+      const editor = editors.find(e => e.id === photoForm.assigned_editor_id);
+      await photoTaskAPI.create({
+        ...photoForm,
+        client_id: id,
+        total_photos_shot: parseInt(photoForm.total_photos_shot),
+        photos_selected: parseInt(photoForm.photos_selected),
+        assigned_editor_name: editor?.name,
+      });
+      toast.success('Photo task created');
+      setShowPhotoDialog(false);
+      setPhotoForm({ total_photos_shot: '', photos_selected: '', assigned_editor_id: '', delivery_deadline: '' });
+      fetchData();
+    } catch (error) {
+      toast.error('Failed to create photo task');
+    }
+  };
+
+  const handleCreateVideoTask = async (e) => {
+    e.preventDefault();
+    try {
+      const editor = editors.find(e => e.id === videoForm.assigned_editor_id);
+      await videoTaskAPI.create({
+        ...videoForm,
+        client_id: id,
+        assigned_editor_name: editor?.name,
+      });
+      toast.success('Video task created');
+      setShowVideoDialog(false);
+      setVideoForm({ video_type: 'film', assigned_editor_id: '', delivery_deadline: '' });
+      fetchData();
+    } catch (error) {
+      toast.error('Failed to create video task');
+    }
+  };
+
+  const handleCreateAlbum = async (e) => {
+    e.preventDefault();
+    try {
+      const designer = editors.find(e => e.id === albumForm.assigned_designer_id);
+      await albumAPI.create({
+        ...albumForm,
+        client_id: id,
+        pages: parseInt(albumForm.pages),
+        assigned_designer_name: designer?.name,
+      });
+      toast.success('Album created');
+      setShowAlbumDialog(false);
+      setAlbumForm({ album_type: 'Premium', album_size: '12x36', pages: 40, assigned_designer_id: '' });
+      fetchData();
+    } catch (error) {
+      toast.error('Failed to create album');
+    }
+  };
+
+  const handleUpdateHDD = async (updates) => {
+    if (!hddRecord) return;
+    try {
+      await hddAPI.update(hddRecord.id, updates);
+      toast.success('HDD record updated');
+      fetchData();
+    } catch (error) {
+      toast.error('Failed to update HDD record');
+    }
+  };
+
+  const getSLABadge = (deadline, status) => {
+    if (status === 'completed') return <Badge className="bg-emerald-500/15 text-emerald-400">Completed</Badge>;
+    const sla = getSLAStatus(deadline);
+    const days = daysRemaining(deadline);
+    const config = {
+      green: { className: 'sla-green', label: `${days} days left` },
+      yellow: { className: 'sla-yellow', label: `${days} days left` },
+      red: { className: 'sla-red', label: `${Math.abs(days)} days overdue` },
+    };
+    const { className, label } = config[sla];
+    return <span className={cn('sla-badge', className)}>{label}</span>;
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  if (!client) return null;
+
+  const photoEditors = editors.filter(e => e.role === 'photo_editor');
+  const videoEditors = editors.filter(e => e.role === 'video_editor');
+  const albumDesigners = editors.filter(e => e.role === 'album_designer');
+
+  return (
+    <div className="space-y-6 animate-fade-in" data-testid="client-detail-page">
+      {/* Header */}
+      <div className="flex items-center gap-4">
+        <Button variant="ghost" size="icon" onClick={() => navigate('/clients')} data-testid="back-btn">
+          <ArrowLeft className="w-5 h-5" />
+        </Button>
+        <div className="flex-1">
+          <h1 className="page-title">{client.name}</h1>
+          <p className="text-muted-foreground">
+            {client.event_type} • {formatDate(client.wedding_date)}
+          </p>
+        </div>
+        <Badge variant="outline" className="text-sm">
+          {statusLabels[client.status]}
+        </Badge>
+      </div>
+
+      {/* Client Info Card */}
+      <Card>
+        <CardContent className="p-6">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+            <div>
+              <p className="text-xs text-muted-foreground">Phone</p>
+              <p className="font-medium">{client.phone}</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">Email</p>
+              <p className="font-medium">{client.email}</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">Sales Person</p>
+              <p className="font-medium">{client.sales_person || '-'}</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">Package</p>
+              <p className="font-medium">{client.package_type || '-'}</p>
+            </div>
+          </div>
+          <div className="mt-4 pt-4 border-t border-border/50">
+            <p className="text-xs text-muted-foreground mb-2">Deliverables</p>
+            <div className="flex flex-wrap gap-2">
+              {client.deliverables?.candid_photos && <Badge variant="secondary">Candid Photos</Badge>}
+              {client.deliverables?.candid_film && <Badge variant="secondary">Candid Film</Badge>}
+              {client.deliverables?.reels && <Badge variant="secondary">Reels</Badge>}
+              {client.deliverables?.albums && <Badge variant="secondary">Albums</Badge>}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Tabs */}
+      <Tabs defaultValue="photo" className="space-y-4">
+        <TabsList className="bg-secondary/50">
+          <TabsTrigger value="photo" className="gap-2">
+            <Camera className="w-4 h-4" /> Photo ({photoTasks.length})
+          </TabsTrigger>
+          <TabsTrigger value="video" className="gap-2">
+            <Video className="w-4 h-4" /> Video ({videoTasks.length})
+          </TabsTrigger>
+          <TabsTrigger value="album" className="gap-2">
+            <BookOpen className="w-4 h-4" /> Albums ({albums.length})
+          </TabsTrigger>
+          <TabsTrigger value="hdd" className="gap-2">
+            <HardDrive className="w-4 h-4" /> HDD/Data
+          </TabsTrigger>
+        </TabsList>
+
+        {/* Photo Tab */}
+        <TabsContent value="photo" className="space-y-4">
+          {isManager() && (
+            <Button onClick={() => setShowPhotoDialog(true)} data-testid="add-photo-task-btn">
+              <Plus className="w-4 h-4 mr-2" /> Add Photo Task
+            </Button>
+          )}
+          {photoTasks.length === 0 ? (
+            <Card><CardContent className="p-8 text-center text-muted-foreground">No photo tasks yet</CardContent></Card>
+          ) : (
+            <div className="grid gap-4">
+              {photoTasks.map((task) => (
+                <Card key={task.id} className="card-hover">
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between">
+                      <div className="space-y-1">
+                        <p className="font-medium">{task.photos_selected} photos to edit</p>
+                        <p className="text-sm text-muted-foreground">
+                          Shot: {task.total_photos_shot} • Editor: {task.assigned_editor_name || 'Unassigned'}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <Badge variant="outline" className="mb-2">{statusLabels[task.status]}</Badge>
+                        <div>{getSLABadge(task.delivery_deadline, task.status)}</div>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+        </TabsContent>
+
+        {/* Video Tab */}
+        <TabsContent value="video" className="space-y-4">
+          {isManager() && (
+            <Button onClick={() => setShowVideoDialog(true)} data-testid="add-video-task-btn">
+              <Plus className="w-4 h-4 mr-2" /> Add Video Task
+            </Button>
+          )}
+          {videoTasks.length === 0 ? (
+            <Card><CardContent className="p-8 text-center text-muted-foreground">No video tasks yet</CardContent></Card>
+          ) : (
+            <div className="grid gap-4">
+              {videoTasks.map((task) => (
+                <Card key={task.id} className="card-hover">
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between">
+                      <div className="space-y-1">
+                        <p className="font-medium capitalize">{task.video_type.replace('_', ' ')}</p>
+                        <p className="text-sm text-muted-foreground">
+                          Editor: {task.assigned_editor_name || 'Unassigned'}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <Badge variant="outline" className="mb-2">{statusLabels[task.status]}</Badge>
+                        <div>{getSLABadge(task.delivery_deadline, task.status)}</div>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+        </TabsContent>
+
+        {/* Album Tab */}
+        <TabsContent value="album" className="space-y-4">
+          {isManager() && (
+            <Button onClick={() => setShowAlbumDialog(true)} data-testid="add-album-btn">
+              <Plus className="w-4 h-4 mr-2" /> Add Album
+            </Button>
+          )}
+          {albums.length === 0 ? (
+            <Card><CardContent className="p-8 text-center text-muted-foreground">No albums yet</CardContent></Card>
+          ) : (
+            <div className="grid gap-4">
+              {albums.map((album) => (
+                <Card key={album.id} className="card-hover">
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between">
+                      <div className="space-y-1">
+                        <p className="font-medium">{album.album_type} Album</p>
+                        <p className="text-sm text-muted-foreground">
+                          {album.album_size} • {album.pages} pages • Designer: {album.assigned_designer_name || 'Unassigned'}
+                        </p>
+                      </div>
+                      <Badge variant="outline">{statusLabels[album.status]}</Badge>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+        </TabsContent>
+
+        {/* HDD Tab */}
+        <TabsContent value="hdd" className="space-y-4">
+          {hddRecord && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">HDD & Data Management</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="flex items-center justify-between p-4 rounded-lg bg-secondary/30">
+                    <div>
+                      <p className="text-sm text-muted-foreground">HDD Provided</p>
+                      <p className="font-medium">{hddRecord.hdd_provided ? 'Yes' : 'No'}</p>
+                    </div>
+                    {isManager() && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleUpdateHDD({ hdd_provided: !hddRecord.hdd_provided })}
+                      >
+                        Toggle
+                      </Button>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between p-4 rounded-lg bg-secondary/30">
+                    <div>
+                      <p className="text-sm text-muted-foreground">HDD Returned</p>
+                      <p className="font-medium">{hddRecord.hdd_returned ? 'Yes' : 'No'}</p>
+                    </div>
+                    {isManager() && hddRecord.hdd_provided && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleUpdateHDD({ hdd_returned: !hddRecord.hdd_returned })}
+                      >
+                        Toggle
+                      </Button>
+                    )}
+                  </div>
+                </div>
+                <div className="p-4 rounded-lg bg-secondary/30">
+                  <div className="flex items-center gap-3">
+                    {hddRecord.data_purged ? (
+                      <CheckCircle2 className="w-5 h-5 text-emerald-400" />
+                    ) : (
+                      <AlertTriangle className="w-5 h-5 text-amber-400" />
+                    )}
+                    <div>
+                      <p className="font-medium">Data Deletion Date</p>
+                      <p className="text-sm text-muted-foreground">
+                        {hddRecord.data_purged
+                          ? `Purged by ${hddRecord.purge_confirmed_by}`
+                          : formatDate(hddRecord.data_deletion_date)}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+        </TabsContent>
+      </Tabs>
+
+      {/* Photo Task Dialog */}
+      <Dialog open={showPhotoDialog} onOpenChange={setShowPhotoDialog}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Add Photo Task</DialogTitle></DialogHeader>
+          <form onSubmit={handleCreatePhotoTask} className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Total Photos Shot</Label>
+                <Input
+                  type="number"
+                  value={photoForm.total_photos_shot}
+                  onChange={(e) => setPhotoForm({ ...photoForm, total_photos_shot: e.target.value })}
+                  required
+                  data-testid="photo-total-input"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Photos Selected for Editing</Label>
+                <Input
+                  type="number"
+                  value={photoForm.photos_selected}
+                  onChange={(e) => setPhotoForm({ ...photoForm, photos_selected: e.target.value })}
+                  required
+                  data-testid="photo-selected-input"
+                />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label>Assign Photo Editor</Label>
+              <Select
+                value={photoForm.assigned_editor_id}
+                onValueChange={(value) => setPhotoForm({ ...photoForm, assigned_editor_id: value })}
+              >
+                <SelectTrigger data-testid="photo-editor-select"><SelectValue placeholder="Select editor" /></SelectTrigger>
+                <SelectContent>
+                  {photoEditors.map((editor) => (
+                    <SelectItem key={editor.id} value={editor.id}>{editor.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Delivery Deadline</Label>
+              <Input
+                type="date"
+                value={photoForm.delivery_deadline}
+                onChange={(e) => setPhotoForm({ ...photoForm, delivery_deadline: e.target.value })}
+                data-testid="photo-deadline-input"
+              />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setShowPhotoDialog(false)}>Cancel</Button>
+              <Button type="submit" data-testid="save-photo-task-btn">Create Task</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Video Task Dialog */}
+      <Dialog open={showVideoDialog} onOpenChange={setShowVideoDialog}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Add Video Task</DialogTitle></DialogHeader>
+          <form onSubmit={handleCreateVideoTask} className="space-y-4">
+            <div className="space-y-2">
+              <Label>Video Type</Label>
+              <Select
+                value={videoForm.video_type}
+                onValueChange={(value) => setVideoForm({ ...videoForm, video_type: value })}
+              >
+                <SelectTrigger data-testid="video-type-select"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {videoTypes.map((type) => (
+                    <SelectItem key={type.value} value={type.value}>{type.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Assign Video Editor</Label>
+              <Select
+                value={videoForm.assigned_editor_id}
+                onValueChange={(value) => setVideoForm({ ...videoForm, assigned_editor_id: value })}
+              >
+                <SelectTrigger data-testid="video-editor-select"><SelectValue placeholder="Select editor" /></SelectTrigger>
+                <SelectContent>
+                  {videoEditors.map((editor) => (
+                    <SelectItem key={editor.id} value={editor.id}>{editor.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Delivery Deadline</Label>
+              <Input
+                type="date"
+                value={videoForm.delivery_deadline}
+                onChange={(e) => setVideoForm({ ...videoForm, delivery_deadline: e.target.value })}
+                data-testid="video-deadline-input"
+              />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setShowVideoDialog(false)}>Cancel</Button>
+              <Button type="submit" data-testid="save-video-task-btn">Create Task</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Album Dialog */}
+      <Dialog open={showAlbumDialog} onOpenChange={setShowAlbumDialog}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Add Album</DialogTitle></DialogHeader>
+          <form onSubmit={handleCreateAlbum} className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Album Type</Label>
+                <Select
+                  value={albumForm.album_type}
+                  onValueChange={(value) => setAlbumForm({ ...albumForm, album_type: value })}
+                >
+                  <SelectTrigger data-testid="album-type-select"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {albumTypes.map((type) => (
+                      <SelectItem key={type} value={type}>{type}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Album Size</Label>
+                <Input
+                  value={albumForm.album_size}
+                  onChange={(e) => setAlbumForm({ ...albumForm, album_size: e.target.value })}
+                  placeholder="e.g., 12x36"
+                  data-testid="album-size-input"
+                />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label>Number of Pages</Label>
+              <Input
+                type="number"
+                value={albumForm.pages}
+                onChange={(e) => setAlbumForm({ ...albumForm, pages: e.target.value })}
+                data-testid="album-pages-input"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Assign Designer</Label>
+              <Select
+                value={albumForm.assigned_designer_id}
+                onValueChange={(value) => setAlbumForm({ ...albumForm, assigned_designer_id: value })}
+              >
+                <SelectTrigger data-testid="album-designer-select"><SelectValue placeholder="Select designer" /></SelectTrigger>
+                <SelectContent>
+                  {albumDesigners.map((designer) => (
+                    <SelectItem key={designer.id} value={designer.id}>{designer.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setShowAlbumDialog(false)}>Cancel</Button>
+              <Button type="submit" data-testid="save-album-btn">Create Album</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
