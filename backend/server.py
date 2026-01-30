@@ -928,11 +928,13 @@ async def get_event_based_sales(
                     "gross_sales": 0,
                     "gst_collected": 0,
                     "net_sales": 0,
+                    "balance": 0,
                     "deals_count": 0
                 }
             monthly_sales[month_key]["gross_sales"] += total_project + total_gst
             monthly_sales[month_key]["gst_collected"] += total_gst
             monthly_sales[month_key]["net_sales"] += total_project
+            monthly_sales[month_key]["balance"] += c.get("balance_amount", 0)
             monthly_sales[month_key]["deals_count"] += 1
             
             # Yearly aggregation
