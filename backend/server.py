@@ -415,8 +415,10 @@ async def create_payment(payment: PaymentCreate, current_user: dict = Depends(ge
     }
     await db.payments.insert_one(payment_doc)
     
-    return PaymentResponse(**{k: v for k, v in payment_doc.items() if k != "_id"},
-                           created_at=datetime.fromisoformat(now))
+    # Convert datetime field for response
+    payment_doc["created_at"] = datetime.fromisoformat(now)
+    
+    return PaymentResponse(**{k: v for k, v in payment_doc.items() if k != "_id"})
 
 @api_router.get("/payments/{client_id}", response_model=List[PaymentResponse])
 async def get_client_payments(client_id: str, current_user: dict = Depends(get_current_user)):
