@@ -416,7 +416,7 @@ const Reports = () => {
             </CardHeader>
             <CardContent>
               {eventSales && (
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+                <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
                   <div className="p-4 bg-green-50 rounded-xl border border-green-100">
                     <p className="text-xs text-green-600 font-medium uppercase">Net Sales</p>
                     <p className="text-2xl font-bold text-green-700">{formatFullCurrency(eventSales.totals?.net_sales)}</p>
@@ -428,6 +428,10 @@ const Reports = () => {
                   <div className="p-4 bg-blue-50 rounded-xl border border-blue-100">
                     <p className="text-xs text-blue-600 font-medium uppercase">Gross Sales</p>
                     <p className="text-2xl font-bold text-blue-700">{formatFullCurrency(eventSales.totals?.gross_sales)}</p>
+                  </div>
+                  <div className="p-4 bg-red-50 rounded-xl border border-red-100">
+                    <p className="text-xs text-red-600 font-medium uppercase">Total Balance</p>
+                    <p className="text-2xl font-bold text-red-700">{formatFullCurrency(eventSales.totals?.total_balance)}</p>
                   </div>
                   <div className="p-4 bg-purple-50 rounded-xl border border-purple-100">
                     <p className="text-xs text-purple-600 font-medium uppercase">Total Deals</p>
