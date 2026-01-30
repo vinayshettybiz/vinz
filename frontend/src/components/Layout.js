@@ -38,6 +38,7 @@ const Layout = ({ children }) => {
       ]
     : [
         { name: "My Dashboard", href: "/", icon: LayoutDashboard, description: "Sales" },
+        { name: "My Reports", href: "/reports", icon: BarChart3, description: "Analytics" },
       ];
 
   const handleLogout = () => {
