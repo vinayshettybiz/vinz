@@ -1290,8 +1290,17 @@ async def get_dashboard_widgets(current_user: dict = Depends(get_current_user)):
     cash_month_advances = 0
     advances_count = 0
     
+    # Get client IDs for the current user (if sales agent)
+    agent_client_ids = None
+    if current_user["role"] == "sales_agent":
+        agent_client_ids = set(c["id"] for c in all_clients)
+    
     for p in payments:
         try:
+            # Filter by agent's clients if sales agent
+            if agent_client_ids is not None and p.get("client_id") not in agent_client_ids:
+                continue
+                
             payment_date_str = p.get("date_received", "")
             if not payment_date_str:
                 continue
