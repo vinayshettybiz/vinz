@@ -95,15 +95,17 @@ class LightbucketAPITester:
         return success
 
     def test_create_sales_agent(self):
-        """Test creating a sales agent"""
+        """Test creating a sales agent with commission"""
         agent_data = {
             "name": "Test Sales Agent",
             "email": f"agent_{datetime.now().strftime('%H%M%S')}@lightbucket.com",
             "password": "agent123",
-            "role": "sales_agent"
+            "role": "sales_agent",
+            "commission_type": "percentage",
+            "commission_percentage": 2.0
         }
         success, response = self.run_test(
-            "Create Sales Agent",
+            "Create Sales Agent with Commission",
             "POST",
             "users",
             200,
@@ -112,6 +114,7 @@ class LightbucketAPITester:
         if success:
             self.test_agent_id = response['id']
             print(f"   Created agent: {response['name']} (ID: {self.test_agent_id})")
+            print(f"   Commission: {response['commission_percentage']}%")
         return success
 
     def test_create_client(self):
