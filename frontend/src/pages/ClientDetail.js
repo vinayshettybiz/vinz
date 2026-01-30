@@ -90,6 +90,7 @@ const ClientDetail = () => {
     status: "",
     lost_reason: "",
     production_approval: "",
+    gst_applicable_amount: "",
   });
   const [paymentData, setPaymentData] = useState({
     payment_stage: "",
