@@ -15,9 +15,10 @@ import {
   Users,
   LogOut,
   Menu,
-  X,
   ChevronDown,
   Camera,
+  Eye,
+  UserCircle,
 } from "lucide-react";
 
 const Layout = ({ children }) => {
@@ -26,14 +27,18 @@ const Layout = ({ children }) => {
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  const navigation = [
-    { name: "Dashboard", href: "/", icon: LayoutDashboard },
-    { name: "Reports", href: "/reports", icon: BarChart3 },
-  ];
+  const isAdmin = user?.role === "admin";
 
-  if (user?.role === "admin") {
-    navigation.push({ name: "Users", href: "/users", icon: Users });
-  }
+  // Navigation based on role
+  const navigation = isAdmin
+    ? [
+        { name: "Dashboard", href: "/", icon: Eye, description: "View-only" },
+        { name: "Reports", href: "/reports", icon: BarChart3, description: "Analytics" },
+        { name: "Users", href: "/users", icon: Users, description: "Manage agents" },
+      ]
+    : [
+        { name: "My Dashboard", href: "/", icon: LayoutDashboard, description: "Sales" },
+      ];
 
   const handleLogout = () => {
     logout();
@@ -70,6 +75,18 @@ const Layout = ({ children }) => {
             </div>
           </div>
 
+          {/* Role Badge */}
+          <div className="px-6 py-3 border-b border-gray-100">
+            <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium ${
+              isAdmin 
+                ? "bg-purple-50 text-purple-700" 
+                : "bg-blue-50 text-blue-700"
+            }`}>
+              {isAdmin ? <Eye className="w-3 h-3" /> : <UserCircle className="w-3 h-3" />}
+              {isAdmin ? "Admin (View Only)" : "Sales Agent"}
+            </div>
+          </div>
+
           {/* Navigation */}
           <nav className="flex-1 px-4 py-6 space-y-1">
             {navigation.map((item) => {
@@ -84,10 +101,17 @@ const Layout = ({ children }) => {
                       ? "bg-[#7C9082] text-white shadow-sm"
                       : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
                   }`}
-                  data-testid={`nav-${item.name.toLowerCase()}`}
+                  data-testid={`nav-${item.name.toLowerCase().replace(/\s/g, '-')}`}
                 >
                   <item.icon className="w-5 h-5" />
-                  {item.name}
+                  <div>
+                    <span>{item.name}</span>
+                    {item.description && (
+                      <p className={`text-xs ${isActive ? "text-white/70" : "text-gray-400"}`}>
+                        {item.description}
+                      </p>
+                    )}
+                  </div>
                 </Link>
               );
             })}
@@ -96,8 +120,12 @@ const Layout = ({ children }) => {
           {/* User info */}
           <div className="p-4 border-t border-gray-100">
             <div className="flex items-center gap-3 px-3 py-2">
-              <div className="w-9 h-9 rounded-full bg-[#E09F7D]/20 flex items-center justify-center">
-                <span className="text-sm font-medium text-[#E09F7D]">
+              <div className={`w-9 h-9 rounded-full flex items-center justify-center ${
+                isAdmin ? "bg-purple-100" : "bg-[#E09F7D]/20"
+              }`}>
+                <span className={`text-sm font-medium ${
+                  isAdmin ? "text-purple-600" : "text-[#E09F7D]"
+                }`}>
                   {user?.name?.charAt(0)?.toUpperCase()}
                 </span>
               </div>
@@ -105,7 +133,7 @@ const Layout = ({ children }) => {
                 <p className="text-sm font-medium text-gray-800 truncate">
                   {user?.name}
                 </p>
-                <p className="text-xs text-gray-500 capitalize">{user?.role}</p>
+                <p className="text-xs text-gray-500 capitalize">{user?.role?.replace('_', ' ')}</p>
               </div>
             </div>
           </div>
@@ -134,8 +162,12 @@ const Layout = ({ children }) => {
                   className="flex items-center gap-2 hover:bg-gray-100"
                   data-testid="user-menu-btn"
                 >
-                  <div className="w-8 h-8 rounded-full bg-[#7C9082]/10 flex items-center justify-center">
-                    <span className="text-sm font-medium text-[#7C9082]">
+                  <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
+                    isAdmin ? "bg-purple-100" : "bg-[#7C9082]/10"
+                  }`}>
+                    <span className={`text-sm font-medium ${
+                      isAdmin ? "text-purple-600" : "text-[#7C9082]"
+                    }`}>
                       {user?.name?.charAt(0)?.toUpperCase()}
                     </span>
                   </div>
@@ -149,6 +181,7 @@ const Layout = ({ children }) => {
                 <div className="px-3 py-2">
                   <p className="text-sm font-medium text-gray-800">{user?.name}</p>
                   <p className="text-xs text-gray-500">{user?.email}</p>
+                  <p className="text-xs text-gray-400 capitalize mt-1">{user?.role?.replace('_', ' ')}</p>
                 </div>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
