@@ -1220,19 +1220,27 @@ async def get_advances_report(
 # ==================== DASHBOARD SUMMARY WIDGETS ====================
 
 @api_router.get("/reports/dashboard-widgets")
-async def get_dashboard_widgets(admin: dict = Depends(require_admin)):
+async def get_dashboard_widgets(current_user: dict = Depends(get_current_user)):
     """
-    Dashboard Summary Widgets for Admin
+    Dashboard Summary Widgets
     Separates Event-Based Sales from Cash Flow
+    Admin sees company-wide, Sales Agent sees their own data
     """
     now = datetime.now(timezone.utc)
     current_year = now.year
     current_month = now.month
     current_month_key = f"{current_year}-{current_month:02d}"
     
-    # Get all closed clients
-    closed_clients = await db.clients.find({"status": "Closed"}, {"_id": 0}).to_list(1000)
-    all_clients = await db.clients.find({}, {"_id": 0}).to_list(1000)
+    # Build query based on role
+    client_query = {"status": "Closed"}
+    all_client_query = {}
+    if current_user["role"] == "sales_agent":
+        client_query["sales_agent_id"] = current_user["id"]
+        all_client_query["sales_agent_id"] = current_user["id"]
+    
+    # Get clients
+    closed_clients = await db.clients.find(client_query, {"_id": 0}).to_list(1000)
+    all_clients = await db.clients.find(all_client_query, {"_id": 0}).to_list(1000)
     
     # Event-Based Sales Calculations
     event_year_sales = 0
