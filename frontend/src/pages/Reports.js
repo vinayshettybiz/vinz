@@ -1,5 +1,7 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import axios from "axios";
+import { useAuth } from "../context/AuthContext";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { toast } from "sonner";
@@ -23,6 +25,8 @@ import {
   Users,
   Receipt,
   Loader2,
+  Lock,
+  Percent,
 } from "lucide-react";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
@@ -50,35 +54,57 @@ const formatFullCurrency = (amount) => {
 };
 
 const Reports = () => {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const isAdmin = user?.role === "admin";
+  
   const [loading, setLoading] = useState(true);
   const [summary, setSummary] = useState(null);
   const [monthlySales, setMonthlySales] = useState([]);
   const [agentPerformance, setAgentPerformance] = useState([]);
   const [leadSources, setLeadSources] = useState([]);
+  const [commissionSummary, setCommissionSummary] = useState(null);
 
   useEffect(() => {
+    // Sales agents should not access this page
+    if (!isAdmin) {
+      toast.error("Access denied - Admin only");
+      navigate("/");
+      return;
+    }
     fetchReports();
-  }, []);
+  }, [isAdmin, navigate]);
 
   const fetchReports = async () => {
     try {
-      const [summaryRes, monthlyRes, agentRes, sourceRes] = await Promise.all([
+      const [summaryRes, monthlyRes, agentRes, sourceRes, commissionRes] = await Promise.all([
         axios.get(`${API}/reports/summary`),
         axios.get(`${API}/reports/monthly-sales`),
         axios.get(`${API}/reports/agent-performance`),
         axios.get(`${API}/reports/lead-sources`),
+        axios.get(`${API}/reports/commission-summary`),
       ]);
       setSummary(summaryRes.data);
       setMonthlySales(monthlyRes.data);
       setAgentPerformance(agentRes.data);
       setLeadSources(sourceRes.data);
+      setCommissionSummary(commissionRes.data);
     } catch (error) {
       console.error("Error fetching reports:", error);
-      toast.error("Failed to load reports");
+      if (error.response?.status === 403) {
+        toast.error("Access denied");
+        navigate("/");
+      } else {
+        toast.error("Failed to load reports");
+      }
     } finally {
       setLoading(false);
     }
   };
+
+  if (!isAdmin) {
+    return null;
+  }
 
   if (loading) {
     return (
@@ -96,12 +122,12 @@ const Reports = () => {
           Reports & Analytics
         </h1>
         <p className="text-gray-500 mt-1">
-          Track your business performance and insights
+          Company-wide performance and commission reports (Admin Only)
         </p>
       </div>
 
       {/* Financial Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <Card className="border-gray-100 bg-gradient-to-br from-green-50 to-white">
           <CardContent className="p-5">
             <div className="flex items-center gap-3">
@@ -167,21 +193,225 @@ const Reports = () => {
             </div>
           </CardContent>
         </Card>
+
+        <Card className="border-gray-100 bg-gradient-to-br from-purple-50 to-white">
+          <CardContent className="p-5">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-xl bg-purple-100 flex items-center justify-center">
+                <Percent className="w-6 h-6 text-purple-600" />
+              </div>
+              <div>
+                <p className="text-sm text-gray-500">Commission Liability</p>
+                <p className="text-2xl font-bold text-gray-800">
+                  {formatFullCurrency(commissionSummary?.total_commission_liability || 0)}
+                </p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
       </div>
 
       {/* Charts */}
-      <Tabs defaultValue="sales" className="space-y-6">
+      <Tabs defaultValue="agents" className="space-y-6">
         <TabsList className="bg-gray-100">
-          <TabsTrigger value="sales" data-testid="tab-sales-chart">
-            Sales Trend
-          </TabsTrigger>
           <TabsTrigger value="agents" data-testid="tab-agents-chart">
             Agent Performance
+          </TabsTrigger>
+          <TabsTrigger value="commission" data-testid="tab-commission-chart">
+            Commission Report
+          </TabsTrigger>
+          <TabsTrigger value="sales" data-testid="tab-sales-chart">
+            Sales Trend
           </TabsTrigger>
           <TabsTrigger value="sources" data-testid="tab-sources-chart">
             Lead Sources
           </TabsTrigger>
         </TabsList>
+
+        {/* Agent Performance */}
+        <TabsContent value="agents">
+          <Card className="border-gray-100">
+            <CardHeader>
+              <CardTitle className="text-lg">Agent-wise Sales Performance</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {agentPerformance.length === 0 ? (
+                <div className="h-80 flex items-center justify-center text-gray-500">
+                  No agent data available yet
+                </div>
+              ) : (
+                <>
+                  <div className="h-80">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={agentPerformance} layout="vertical">
+                        <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
+                        <XAxis
+                          type="number"
+                          tickFormatter={formatCurrency}
+                          tick={{ fill: "#6B7280", fontSize: 12 }}
+                        />
+                        <YAxis
+                          dataKey="agent_name"
+                          type="category"
+                          width={100}
+                          tick={{ fill: "#6B7280", fontSize: 12 }}
+                        />
+                        <Tooltip
+                          formatter={(value, name) => [
+                            formatFullCurrency(value),
+                            name === "net_revenue" ? "Net Revenue" : "Total Received"
+                          ]}
+                          contentStyle={{
+                            backgroundColor: "white",
+                            border: "1px solid #E5E7EB",
+                            borderRadius: "8px",
+                          }}
+                        />
+                        <Bar
+                          dataKey="net_revenue"
+                          fill="#7C9082"
+                          radius={[0, 4, 4, 0]}
+                          name="Net Revenue"
+                        />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+
+                  {/* Agent Stats Table */}
+                  <div className="mt-6 overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="border-b border-gray-100">
+                          <th className="text-left py-3 px-4 font-medium text-gray-500">Agent</th>
+                          <th className="text-center py-3 px-4 font-medium text-gray-500">Leads</th>
+                          <th className="text-center py-3 px-4 font-medium text-gray-500">Closed</th>
+                          <th className="text-center py-3 px-4 font-medium text-gray-500">Conversion</th>
+                          <th className="text-right py-3 px-4 font-medium text-gray-500">Net Revenue</th>
+                          <th className="text-right py-3 px-4 font-medium text-gray-500">Outstanding</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {agentPerformance.map((agent) => (
+                          <tr key={agent.agent_id} className="border-b border-gray-50">
+                            <td className="py-3 px-4 font-medium text-gray-800">
+                              {agent.agent_name}
+                            </td>
+                            <td className="py-3 px-4 text-center text-gray-600">
+                              {agent.leads_generated}
+                            </td>
+                            <td className="py-3 px-4 text-center text-gray-600">
+                              {agent.deals_closed}
+                            </td>
+                            <td className="py-3 px-4 text-center">
+                              <span
+                                className={`font-medium ${
+                                  agent.conversion_rate >= 50
+                                    ? "text-green-600"
+                                    : agent.conversion_rate >= 25
+                                    ? "text-amber-600"
+                                    : "text-red-600"
+                                }`}
+                              >
+                                {agent.conversion_rate}%
+                              </span>
+                            </td>
+                            <td className="py-3 px-4 text-right font-medium text-gray-800">
+                              {formatFullCurrency(agent.net_revenue)}
+                            </td>
+                            <td className="py-3 px-4 text-right font-medium text-amber-600">
+                              {formatFullCurrency(agent.outstanding)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Commission Report */}
+        <TabsContent value="commission">
+          <Card className="border-gray-100">
+            <CardHeader>
+              <CardTitle className="text-lg">Commission Report (Agent-wise)</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {!commissionSummary || commissionSummary.agent_commissions.length === 0 ? (
+                <div className="h-64 flex items-center justify-center text-gray-500">
+                  No commission data available
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {/* Commission Summary */}
+                  <div className="p-4 bg-purple-50 rounded-xl border border-purple-100">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-sm text-purple-600 font-medium">Total Commission Liability</p>
+                        <p className="text-2xl font-bold text-purple-700">
+                          {formatFullCurrency(commissionSummary.total_commission_liability)}
+                        </p>
+                      </div>
+                      <Percent className="w-8 h-8 text-purple-400" />
+                    </div>
+                  </div>
+
+                  {/* Agent Commission Table */}
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="border-b border-gray-100">
+                          <th className="text-left py-3 px-4 font-medium text-gray-500">Agent</th>
+                          <th className="text-center py-3 px-4 font-medium text-gray-500">Commission Type</th>
+                          <th className="text-center py-3 px-4 font-medium text-gray-500">Rate</th>
+                          <th className="text-right py-3 px-4 font-medium text-gray-500">Total Received</th>
+                          <th className="text-right py-3 px-4 font-medium text-gray-500">Net (Excl GST)</th>
+                          <th className="text-right py-3 px-4 font-medium text-gray-500">Commission Earned</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {commissionSummary.agent_commissions.map((agent) => (
+                          <tr key={agent.agent_id} className="border-b border-gray-50">
+                            <td className="py-3 px-4 font-medium text-gray-800">
+                              {agent.agent_name}
+                            </td>
+                            <td className="py-3 px-4 text-center">
+                              <span className={`px-2 py-1 rounded-full text-xs font-medium ${
+                                agent.commission_type === "percentage"
+                                  ? "bg-green-50 text-green-700"
+                                  : "bg-gray-100 text-gray-600"
+                              }`}>
+                                {agent.commission_type === "percentage" ? "Percentage" : "No Commission"}
+                              </span>
+                            </td>
+                            <td className="py-3 px-4 text-center text-gray-600">
+                              {agent.commission_percentage ? `${agent.commission_percentage}%` : "-"}
+                            </td>
+                            <td className="py-3 px-4 text-right text-gray-600">
+                              {formatFullCurrency(agent.total_received)}
+                            </td>
+                            <td className="py-3 px-4 text-right text-gray-600">
+                              {formatFullCurrency(agent.net_received)}
+                            </td>
+                            <td className="py-3 px-4 text-right font-semibold text-purple-600">
+                              {formatFullCurrency(agent.commission_earned)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <p className="text-xs text-gray-500 mt-4">
+                    * Commission is calculated on Net Received (Total Received - GST Collected) for Closed clients only.
+                  </p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
 
         {/* Monthly Sales Chart */}
         <TabsContent value="sales">
@@ -233,121 +463,6 @@ const Reports = () => {
           </Card>
         </TabsContent>
 
-        {/* Agent Performance */}
-        <TabsContent value="agents">
-          <Card className="border-gray-100">
-            <CardHeader>
-              <CardTitle className="text-lg">Agent Performance</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {agentPerformance.length === 0 ? (
-                <div className="h-80 flex items-center justify-center text-gray-500">
-                  No agent data available yet
-                </div>
-              ) : (
-                <div className="h-80">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={agentPerformance} layout="vertical">
-                      <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
-                      <XAxis
-                        type="number"
-                        tickFormatter={formatCurrency}
-                        tick={{ fill: "#6B7280", fontSize: 12 }}
-                      />
-                      <YAxis
-                        dataKey="agent_name"
-                        type="category"
-                        width={100}
-                        tick={{ fill: "#6B7280", fontSize: 12 }}
-                      />
-                      <Tooltip
-                        formatter={(value, name) => [
-                          name === "revenue_generated"
-                            ? formatFullCurrency(value)
-                            : value,
-                          name === "revenue_generated"
-                            ? "Revenue"
-                            : name === "deals_closed"
-                            ? "Deals Closed"
-                            : "Leads",
-                        ]}
-                        contentStyle={{
-                          backgroundColor: "white",
-                          border: "1px solid #E5E7EB",
-                          borderRadius: "8px",
-                        }}
-                      />
-                      <Bar
-                        dataKey="revenue_generated"
-                        fill="#7C9082"
-                        radius={[0, 4, 4, 0]}
-                      />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              )}
-
-              {/* Agent Stats Table */}
-              {agentPerformance.length > 0 && (
-                <div className="mt-6 overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b border-gray-100">
-                        <th className="text-left py-3 px-4 font-medium text-gray-500">
-                          Agent
-                        </th>
-                        <th className="text-center py-3 px-4 font-medium text-gray-500">
-                          Leads
-                        </th>
-                        <th className="text-center py-3 px-4 font-medium text-gray-500">
-                          Closed
-                        </th>
-                        <th className="text-center py-3 px-4 font-medium text-gray-500">
-                          Conversion
-                        </th>
-                        <th className="text-right py-3 px-4 font-medium text-gray-500">
-                          Revenue
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {agentPerformance.map((agent) => (
-                        <tr key={agent.agent_id} className="border-b border-gray-50">
-                          <td className="py-3 px-4 font-medium text-gray-800">
-                            {agent.agent_name}
-                          </td>
-                          <td className="py-3 px-4 text-center text-gray-600">
-                            {agent.leads_generated}
-                          </td>
-                          <td className="py-3 px-4 text-center text-gray-600">
-                            {agent.deals_closed}
-                          </td>
-                          <td className="py-3 px-4 text-center">
-                            <span
-                              className={`font-medium ${
-                                agent.conversion_rate >= 50
-                                  ? "text-green-600"
-                                  : agent.conversion_rate >= 25
-                                  ? "text-amber-600"
-                                  : "text-red-600"
-                              }`}
-                            >
-                              {agent.conversion_rate}%
-                            </span>
-                          </td>
-                          <td className="py-3 px-4 text-right font-medium text-gray-800">
-                            {formatFullCurrency(agent.revenue_generated)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-
         {/* Lead Sources */}
         <TabsContent value="sources">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -386,7 +501,7 @@ const Reports = () => {
                           ))}
                         </Pie>
                         <Tooltip
-                          formatter={(value, name) => [value, "Leads"]}
+                          formatter={(value) => [value, "Leads"]}
                           contentStyle={{
                             backgroundColor: "white",
                             border: "1px solid #E5E7EB",
