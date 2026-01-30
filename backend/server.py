@@ -983,11 +983,12 @@ async def get_cash_flow_report(
     year: Optional[int] = None,
     month: Optional[int] = None,
     agent_id: Optional[str] = None,
-    admin: dict = Depends(require_admin)
+    current_user: dict = Depends(get_current_user)
 ):
     """
     Cash Flow Report
     Money received based on PAYMENT DATE, not event date
+    Admin can see all agents, Sales Agent can only see their own data
     """
     # Default to current month if not specified
     now = datetime.now(timezone.utc)
@@ -1018,9 +1019,15 @@ async def get_cash_flow_report(
             if not client:
                 continue
             
-            # Filter by agent if specified
-            if agent_id and client.get("sales_agent_id") != agent_id:
-                continue
+            # Role-based filtering
+            if current_user["role"] == "sales_agent":
+                # Sales agent can only see their own data
+                if client.get("sales_agent_id") != current_user["id"]:
+                    continue
+            elif agent_id and agent_id != "all":
+                # Admin filtering by specific agent
+                if client.get("sales_agent_id") != agent_id:
+                    continue
             
             amount = p.get("amount_received", 0)
             stage = p.get("payment_stage", "")
