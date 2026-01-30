@@ -975,6 +975,7 @@ async def get_event_based_sales(
         m["gross_sales"] = round(m["gross_sales"], 2)
         m["gst_collected"] = round(m["gst_collected"], 2)
         m["net_sales"] = round(m["net_sales"], 2)
+        m["balance"] = round(m["balance"], 2)
     
     for y in yearly_sales.values():
         y["gross_sales"] = round(y["gross_sales"], 2)
@@ -992,6 +993,7 @@ async def get_event_based_sales(
             "gross_sales": round(sum(m["gross_sales"] for m in monthly_sales.values()), 2),
             "gst_collected": round(sum(m["gst_collected"] for m in monthly_sales.values()), 2),
             "net_sales": round(sum(m["net_sales"] for m in monthly_sales.values()), 2),
+            "total_balance": round(sum(m["balance"] for m in monthly_sales.values()), 2),
             "total_deals": len(filtered_clients)
         }
     }
