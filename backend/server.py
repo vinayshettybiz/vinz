@@ -36,7 +36,8 @@ api_router = APIRouter(prefix="/api")
 # ==================== MODELS ====================
 
 class UserBase(BaseModel):
-    email: EmailStr
+    username: str  # For sales agents
+    email: Optional[EmailStr] = None  # Optional, mainly for admin
     name: str
     role: str = "sales_agent"  # admin, sales_agent
 
@@ -47,7 +48,8 @@ class UserCreate(UserBase):
 
 class UserResponse(BaseModel):
     id: str
-    email: str
+    username: str
+    email: Optional[str] = None
     name: str
     role: str
     commission_type: Optional[str] = None
@@ -60,7 +62,7 @@ class UserUpdate(BaseModel):
     commission_percentage: Optional[float] = None
 
 class UserLogin(BaseModel):
-    email: EmailStr
+    username: str  # Login with username
     password: str
 
 class TokenResponse(BaseModel):
@@ -209,14 +211,16 @@ async def require_sales_agent(current_user: dict = Depends(get_current_user)):
 
 @api_router.post("/auth/login", response_model=TokenResponse)
 async def login(credentials: UserLogin):
-    user = await db.users.find_one({"email": credentials.email}, {"_id": 0})
+    # Try to find user by username
+    user = await db.users.find_one({"username": credentials.username}, {"_id": 0})
     if not user or not verify_password(credentials.password, user["password"]):
-        raise HTTPException(status_code=401, detail="Invalid email or password")
+        raise HTTPException(status_code=401, detail="Invalid username or password")
     
     access_token = create_access_token({"sub": user["id"], "role": user["role"]})
     user_response = UserResponse(
         id=user["id"],
-        email=user["email"],
+        username=user["username"],
+        email=user.get("email"),
         name=user["name"],
         role=user["role"],
         commission_type=user.get("commission_type"),
@@ -229,7 +233,8 @@ async def login(credentials: UserLogin):
 async def get_me(current_user: dict = Depends(get_current_user)):
     return UserResponse(
         id=current_user["id"],
-        email=current_user["email"],
+        username=current_user["username"],
+        email=current_user.get("email"),
         name=current_user["name"],
         role=current_user["role"],
         commission_type=current_user.get("commission_type"),
@@ -241,9 +246,10 @@ async def get_me(current_user: dict = Depends(get_current_user)):
 
 @api_router.post("/users", response_model=UserResponse)
 async def create_user(user: UserCreate, admin: dict = Depends(require_admin)):
-    existing = await db.users.find_one({"email": user.email})
+    # Check if username already exists
+    existing = await db.users.find_one({"username": user.username})
     if existing:
-        raise HTTPException(status_code=400, detail="Email already registered")
+        raise HTTPException(status_code=400, detail="Username already exists")
     
     # Validate commission settings for sales agents
     if user.role == "sales_agent":
@@ -256,6 +262,7 @@ async def create_user(user: UserCreate, admin: dict = Depends(require_admin)):
     now = datetime.now(timezone.utc).isoformat()
     user_doc = {
         "id": user_id,
+        "username": user.username,
         "email": user.email,
         "name": user.name,
         "role": user.role,
@@ -267,6 +274,7 @@ async def create_user(user: UserCreate, admin: dict = Depends(require_admin)):
     await db.users.insert_one(user_doc)
     return UserResponse(
         id=user_id,
+        username=user.username,
         email=user.email,
         name=user.name,
         role=user.role,
@@ -281,7 +289,8 @@ async def get_users(current_user: dict = Depends(get_current_user)):
     users = await db.users.find({}, {"_id": 0, "password": 0}).to_list(1000)
     return [UserResponse(
         id=u["id"],
-        email=u["email"],
+        username=u["username"],
+        email=u.get("email"),
         name=u["name"],
         role=u["role"],
         commission_type=u.get("commission_type"),
@@ -310,7 +319,8 @@ async def update_user(user_id: str, update: UserUpdate, admin: dict = Depends(re
     updated = await db.users.find_one({"id": user_id}, {"_id": 0, "password": 0})
     return UserResponse(
         id=updated["id"],
-        email=updated["email"],
+        username=updated["username"],
+        email=updated.get("email"),
         name=updated["name"],
         role=updated["role"],
         commission_type=updated.get("commission_type"),
@@ -941,12 +951,13 @@ async def export_client_crm(client_id: str, current_user: dict = Depends(get_cur
 @api_router.post("/seed")
 async def seed_data():
     """Create initial admin user if not exists"""
-    admin = await db.users.find_one({"email": "admin@lightbucket.com"})
+    admin = await db.users.find_one({"username": "admin"})
     if not admin:
         admin_id = str(uuid.uuid4())
         now = datetime.now(timezone.utc).isoformat()
         await db.users.insert_one({
             "id": admin_id,
+            "username": "admin",
             "email": "admin@lightbucket.com",
             "name": "Admin",
             "role": "admin",
@@ -955,8 +966,8 @@ async def seed_data():
             "commission_percentage": None,
             "created_at": now
         })
-        return {"message": "Admin user created", "email": "admin@lightbucket.com", "password": "admin123"}
-    return {"message": "Admin already exists", "email": "admin@lightbucket.com"}
+        return {"message": "Admin user created", "username": "admin", "password": "admin123"}
+    return {"message": "Admin already exists", "username": "admin"}
 
 # ==================== HEALTH CHECK ====================
 
