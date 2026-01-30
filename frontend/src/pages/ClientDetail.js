@@ -174,16 +174,29 @@ const ClientDetail = () => {
       return;
     }
 
+    // Validate GST amount for Awaiting Advance
+    if (statusData.status === "Awaiting Advance" && !statusData.gst_applicable_amount) {
+      toast.error("Please enter the GST Applicable Amount");
+      return;
+    }
+
     setFormLoading(true);
     try {
-      await axios.post(`${API}/clients/${id}/status`, {
+      const payload = {
         status: statusData.status,
         lost_reason: statusData.status === "Lost" ? statusData.lost_reason : null,
         production_approval: statusData.lost_reason === "We are super busy – no bandwidth" ? statusData.production_approval : null,
-      });
+      };
+      
+      // Add GST amount if moving to Awaiting Advance
+      if (statusData.status === "Awaiting Advance") {
+        payload.gst_applicable_amount = parseFloat(statusData.gst_applicable_amount);
+      }
+      
+      await axios.post(`${API}/clients/${id}/status`, payload);
       toast.success(`Status changed to ${statusData.status}`);
       setIsStatusModalOpen(false);
-      setStatusData({ status: "", lost_reason: "", production_approval: "" });
+      setStatusData({ status: "", lost_reason: "", production_approval: "", gst_applicable_amount: "" });
       fetchData();
     } catch (error) {
       console.error("Error changing status:", error);
