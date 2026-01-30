@@ -114,8 +114,8 @@ class LightbucketAPITester:
     def test_create_sales_agent(self):
         """Test creating a sales agent with commission"""
         agent_data = {
-            "name": "Test Sales Agent",
-            "email": f"agent_{datetime.now().strftime('%H%M%S')}@lightbucket.com",
+            "name": "John Doe",
+            "username": "john",
             "password": "agent123",
             "role": "sales_agent",
             "commission_type": "percentage",
