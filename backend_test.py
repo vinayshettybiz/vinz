@@ -83,14 +83,14 @@ class LightbucketAPITester:
             return True
         return False
 
-    def test_sales_agent_login(self, email, password="agent123"):
+    def test_sales_agent_login(self, username, password="agent123"):
         """Test sales agent login and get token"""
         success, response = self.run_test(
             "Sales Agent Login",
             "POST",
             "auth/login",
             200,
-            data={"email": email, "password": password}
+            data={"username": username, "password": password}
         )
         if success and 'access_token' in response:
             self.token = response['access_token']
