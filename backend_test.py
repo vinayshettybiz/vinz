@@ -432,6 +432,41 @@ class LightbucketAPITester:
         
         return False
 
+    def test_commission_calculation(self):
+        """Test commission calculation for sales agents"""
+        success, response = self.run_test(
+            "Commission Summary Report",
+            "GET",
+            "reports/commission-summary",
+            200
+        )
+        
+        if success:
+            total_liability = response.get('total_commission_liability', 0)
+            agent_commissions = response.get('agent_commissions', [])
+            
+            print(f"   Total Commission Liability: ₹{total_liability}")
+            print(f"   Agent Commission Records: {len(agent_commissions)}")
+            
+            for agent in agent_commissions:
+                if agent.get('commission_type') == 'percentage':
+                    print(f"   Agent: {agent['agent_name']}")
+                    print(f"   Rate: {agent['commission_percentage']}%")
+                    print(f"   Net Received: ₹{agent['net_received']}")
+                    print(f"   Commission: ₹{agent['commission_earned']}")
+                    
+                    # Verify calculation: Commission = Percentage × Net Received
+                    expected = agent['net_received'] * (agent['commission_percentage'] / 100)
+                    actual = agent['commission_earned']
+                    if abs(expected - actual) < 0.01:
+                        print("   ✅ Commission calculation correct")
+                    else:
+                        print(f"   ❌ Commission calculation incorrect: expected {expected}, got {actual}")
+                        return False
+            
+            return True
+        
+        return False
 def main():
     print("🚀 Starting Lightbucket Sales Dashboard API Tests")
     print("=" * 60)
