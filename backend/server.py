@@ -1111,11 +1111,12 @@ async def get_advances_report(
     year: Optional[int] = None,
     month: Optional[int] = None,
     agent_id: Optional[str] = None,
-    admin: dict = Depends(require_admin)
+    current_user: dict = Depends(get_current_user)
 ):
     """
     Advance Tracking Report
     Shows advances received with client and event details
+    Admin can see all agents, Sales Agent can only see their own data
     """
     now = datetime.now(timezone.utc)
     target_year = year or now.year
@@ -1143,9 +1144,15 @@ async def get_advances_report(
             if not client:
                 continue
             
-            # Filter by agent
-            if agent_id and client.get("sales_agent_id") != agent_id:
-                continue
+            # Role-based filtering
+            if current_user["role"] == "sales_agent":
+                # Sales agent can only see their own data
+                if client.get("sales_agent_id") != current_user["id"]:
+                    continue
+            elif agent_id and agent_id != "all":
+                # Admin filtering by specific agent
+                if client.get("sales_agent_id") != agent_id:
+                    continue
             
             amount = p.get("amount_received", 0)
             event_date_str = client.get("event_date", "")
