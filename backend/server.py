@@ -967,6 +967,7 @@ async def get_event_based_sales(
                 "gst_collected": round(total_gst, 2),
                 "net_value": round(total_project, 2),
                 "balance_amount": round(balance_amount, 2),
+                "status": c.get("status", ""),
                 "sales_agent": c.get("sales_agent_name", "")
             })
         except Exception as e:
