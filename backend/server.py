@@ -183,6 +183,7 @@ class StatusChangeRequest(BaseModel):
     status: str
     lost_reason: Optional[str] = None
     production_approval: Optional[str] = None
+    gst_applicable_amount: Optional[float] = None
 
 class CRMImport(BaseModel):
     customer_name: str
