@@ -5,7 +5,7 @@ import { useAuth } from "../context/AuthContext";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Badge } from "../components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
+import { Tabs, TabsList, TabsTrigger } from "../components/ui/tabs";
 import {
   Dialog,
   DialogContent,
@@ -36,6 +36,7 @@ import {
   Loader2,
   Eye,
   ShieldAlert,
+  AlertTriangle,
 } from "lucide-react";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
@@ -46,14 +47,6 @@ const LEAD_SOURCES = [
   "Referral",
   "Direct Call",
   "Website",
-  "Other",
-];
-
-const LOST_REASONS = [
-  "Cost Too High",
-  "Date Not Available",
-  "Chose Another Vendor",
-  "No Response",
   "Other",
 ];
 
@@ -87,8 +80,6 @@ const Dashboard = () => {
     quoted_amount: "",
     gst_applicable_amount: "",
     lead_source: "",
-    status: "Potential",
-    lost_reason: "",
   });
 
   useEffect(() => {
@@ -118,11 +109,6 @@ const Dashboard = () => {
       return;
     }
 
-    if (formData.status === "Lost" && !formData.lost_reason) {
-      toast.error("Please select a reason for lost client");
-      return;
-    }
-
     setFormLoading(true);
     try {
       const payload = {
@@ -132,7 +118,7 @@ const Dashboard = () => {
       };
 
       await axios.post(`${API}/clients`, payload);
-      toast.success("Client created successfully");
+      toast.success("Client created as Potential");
       setIsModalOpen(false);
       resetForm();
       fetchData();
@@ -156,8 +142,6 @@ const Dashboard = () => {
       quoted_amount: "",
       gst_applicable_amount: "",
       lead_source: "",
-      status: "Potential",
-      lost_reason: "",
     });
   };
 
@@ -167,21 +151,23 @@ const Dashboard = () => {
       client.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
       client.phone.includes(searchQuery);
 
-    const matchesTab =
-      activeTab === "all" ||
-      client.status.toLowerCase() === activeTab.toLowerCase();
-
-    return matchesSearch && matchesTab;
+    if (activeTab === "all") return matchesSearch;
+    if (activeTab === "potential") return matchesSearch && client.status === "Potential";
+    if (activeTab === "awaiting") return matchesSearch && client.status === "Awaiting Advance";
+    if (activeTab === "closed") return matchesSearch && client.status === "Closed";
+    if (activeTab === "lost") return matchesSearch && client.status === "Lost";
+    return matchesSearch;
   });
 
   const getStatusBadge = (status) => {
     const styles = {
-      Potential: "bg-blue-50 text-blue-700 border-blue-200",
-      Closed: "bg-green-50 text-green-700 border-green-200",
-      Lost: "bg-red-50 text-red-700 border-red-200",
+      "Potential": "bg-blue-50 text-blue-700 border-blue-200",
+      "Awaiting Advance": "bg-amber-50 text-amber-700 border-amber-200",
+      "Closed": "bg-green-50 text-green-700 border-green-200",
+      "Lost": "bg-red-50 text-red-700 border-red-200",
     };
     return (
-      <Badge variant="outline" className={`${styles[status]} font-medium`}>
+      <Badge variant="outline" className={`${styles[status] || styles["Potential"]} font-medium whitespace-nowrap`}>
         {status}
       </Badge>
     );
@@ -199,7 +185,6 @@ const Dashboard = () => {
   if (isAdmin) {
     return (
       <div className="space-y-6" data-testid="admin-dashboard">
-        {/* Page header */}
         <div className="flex items-center gap-3">
           <div className="p-2 bg-purple-50 rounded-lg">
             <Eye className="w-5 h-5 text-purple-600" />
@@ -214,17 +199,16 @@ const Dashboard = () => {
           </div>
         </div>
 
-        {/* Admin Info Banner */}
         <div className="bg-purple-50 border border-purple-100 rounded-xl p-4 flex items-center gap-3">
-          <ShieldAlert className="w-5 h-5 text-purple-600" />
+          <ShieldAlert className="w-5 h-5 text-purple-600 flex-shrink-0" />
           <p className="text-sm text-purple-700">
-            As an Admin, you can view all data but cannot add or modify clients, payments, or add-ons. 
-            Use the <strong>Users</strong> page to manage sales agents and their commissions.
+            As an Admin, you can view all data but cannot add or modify clients, payments, or status. 
+            Use <strong>Users</strong> to manage sales agents and <strong>Reports</strong> for commission details.
           </p>
         </div>
 
         {/* Stats cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center">
@@ -234,6 +218,20 @@ const Dashboard = () => {
                 <p className="text-sm text-gray-500">Total Clients</p>
                 <p className="text-2xl font-semibold text-gray-800">
                   {summary?.total_clients || 0}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-lg bg-amber-50 flex items-center justify-center">
+                <AlertTriangle className="w-5 h-5 text-amber-600" />
+              </div>
+              <div>
+                <p className="text-sm text-gray-500">Awaiting Advance</p>
+                <p className="text-2xl font-semibold text-gray-800">
+                  {summary?.awaiting_advance_clients || 0}
                 </p>
               </div>
             </div>
@@ -255,8 +253,8 @@ const Dashboard = () => {
 
           <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-amber-50 flex items-center justify-center">
-                <TrendingUp className="w-5 h-5 text-amber-600" />
+              <div className="w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center">
+                <TrendingUp className="w-5 h-5 text-blue-600" />
               </div>
               <div>
                 <p className="text-sm text-gray-500">Total Collection</p>
@@ -303,6 +301,9 @@ const Dashboard = () => {
                   </TabsTrigger>
                   <TabsTrigger value="potential" data-testid="tab-potential">
                     Potential ({summary?.potential_clients || 0})
+                  </TabsTrigger>
+                  <TabsTrigger value="awaiting" data-testid="tab-awaiting">
+                    Awaiting ({summary?.awaiting_advance_clients || 0})
                   </TabsTrigger>
                   <TabsTrigger value="closed" data-testid="tab-closed">
                     Closed ({summary?.closed_clients || 0})
@@ -406,7 +407,6 @@ const Dashboard = () => {
   // Sales Agent View - Full Operational Access
   return (
     <div className="space-y-6" data-testid="dashboard">
-      {/* Page header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="font-playfair text-3xl font-semibold text-gray-800">
@@ -427,7 +427,7 @@ const Dashboard = () => {
       </div>
 
       {/* Stats cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center">
@@ -437,6 +437,20 @@ const Dashboard = () => {
               <p className="text-sm text-gray-500">My Clients</p>
               <p className="text-2xl font-semibold text-gray-800">
                 {summary?.total_clients || 0}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-lg bg-amber-50 flex items-center justify-center">
+              <AlertTriangle className="w-5 h-5 text-amber-600" />
+            </div>
+            <div>
+              <p className="text-sm text-gray-500">Awaiting Advance</p>
+              <p className="text-2xl font-semibold text-gray-800">
+                {summary?.awaiting_advance_clients || 0}
               </p>
             </div>
           </div>
@@ -458,8 +472,8 @@ const Dashboard = () => {
 
         <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-amber-50 flex items-center justify-center">
-              <TrendingUp className="w-5 h-5 text-amber-600" />
+            <div className="w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center">
+              <TrendingUp className="w-5 h-5 text-blue-600" />
             </div>
             <div>
               <p className="text-sm text-gray-500">Total Collection</p>
@@ -506,6 +520,9 @@ const Dashboard = () => {
                 </TabsTrigger>
                 <TabsTrigger value="potential" data-testid="tab-potential">
                   Potential ({summary?.potential_clients || 0})
+                </TabsTrigger>
+                <TabsTrigger value="awaiting" data-testid="tab-awaiting">
+                  Awaiting ({summary?.awaiting_advance_clients || 0})
                 </TabsTrigger>
                 <TabsTrigger value="closed" data-testid="tab-closed">
                   Closed ({summary?.closed_clients || 0})
@@ -575,6 +592,9 @@ const Dashboard = () => {
                     </td>
                     <td className="font-medium text-gray-800">
                       {formatCurrency(client.quoted_amount)}
+                      {client.quote_locked && (
+                        <span className="ml-1 text-xs text-gray-400">🔒</span>
+                      )}
                     </td>
                     <td className="text-gray-600">
                       {formatCurrency(client.gst_amount)}
@@ -614,13 +634,16 @@ const Dashboard = () => {
         </div>
       </div>
 
-      {/* Add Client Modal */}
+      {/* Add Client Modal - Creates as Potential only */}
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-playfair text-2xl">
               Add New Client
             </DialogTitle>
+            <p className="text-sm text-gray-500 mt-1">
+              New clients are created as <strong>Potential</strong>. You can update status from the client detail page.
+            </p>
           </DialogHeader>
 
           <form onSubmit={handleCreateClient} className="space-y-6 mt-4">
@@ -733,70 +756,27 @@ const Dashboard = () => {
               </div>
             </div>
 
-            {/* Assignment */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label>Lead Source</Label>
-                <Select
-                  value={formData.lead_source}
-                  onValueChange={(value) =>
-                    setFormData({ ...formData, lead_source: value })
-                  }
-                >
-                  <SelectTrigger data-testid="select-source">
-                    <SelectValue placeholder="Select source" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {LEAD_SOURCES.map((source) => (
-                      <SelectItem key={source} value={source}>
-                        {source}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label>Status</Label>
-                <Select
-                  value={formData.status}
-                  onValueChange={(value) =>
-                    setFormData({ ...formData, status: value })
-                  }
-                >
-                  <SelectTrigger data-testid="select-status">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Potential">Potential</SelectItem>
-                    <SelectItem value="Closed">Closed</SelectItem>
-                    <SelectItem value="Lost">Lost</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+            {/* Lead Source */}
+            <div className="space-y-2">
+              <Label>Lead Source</Label>
+              <Select
+                value={formData.lead_source}
+                onValueChange={(value) =>
+                  setFormData({ ...formData, lead_source: value })
+                }
+              >
+                <SelectTrigger data-testid="select-source">
+                  <SelectValue placeholder="Select source" />
+                </SelectTrigger>
+                <SelectContent>
+                  {LEAD_SOURCES.map((source) => (
+                    <SelectItem key={source} value={source}>
+                      {source}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
-
-            {formData.status === "Lost" && (
-              <div className="space-y-2">
-                <Label>Lost Reason *</Label>
-                <Select
-                  value={formData.lost_reason}
-                  onValueChange={(value) =>
-                    setFormData({ ...formData, lost_reason: value })
-                  }
-                >
-                  <SelectTrigger data-testid="select-lost-reason">
-                    <SelectValue placeholder="Select reason" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {LOST_REASONS.map((reason) => (
-                      <SelectItem key={reason} value={reason}>
-                        {reason}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
 
             {/* Actions */}
             <div className="flex justify-end gap-3 pt-4 border-t border-gray-100">
@@ -819,7 +799,7 @@ const Dashboard = () => {
                 {formLoading ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
                 ) : (
-                  "Create Client"
+                  "Create as Potential"
                 )}
               </Button>
             </div>
