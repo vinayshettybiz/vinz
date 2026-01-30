@@ -885,11 +885,28 @@ const ClientDetail = () => {
               )}
 
               {statusData.status === "Awaiting Advance" && (
-                <div className="p-4 bg-amber-50 rounded-lg border border-amber-100">
-                  <p className="text-sm text-amber-700">
-                    <strong>Important:</strong> Moving to "Awaiting Advance" will lock the quote fields.
-                    You won't be able to modify Quoted Amount or GST Applicable Amount after this.
-                  </p>
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <Label>GST Applicable Amount *</Label>
+                    <Input
+                      type="number"
+                      value={statusData.gst_applicable_amount}
+                      onChange={(e) =>
+                        setStatusData({ ...statusData, gst_applicable_amount: e.target.value })
+                      }
+                      placeholder="Enter amount on which GST (18%) will apply"
+                      data-testid="input-gst-applicable"
+                    />
+                    <p className="text-xs text-gray-500">
+                      GST @18% will be calculated: ₹{((parseFloat(statusData.gst_applicable_amount) || 0) * 0.18).toLocaleString('en-IN')}
+                    </p>
+                  </div>
+                  <div className="p-4 bg-amber-50 rounded-lg border border-amber-100">
+                    <p className="text-sm text-amber-700">
+                      <strong>Important:</strong> Moving to "Awaiting Advance" will lock the quote fields.
+                      You won't be able to modify Quoted Amount or GST Applicable Amount after this.
+                    </p>
+                  </div>
                 </div>
               )}
 
