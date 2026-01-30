@@ -113,7 +113,7 @@ const Dashboard = () => {
       const payload = {
         ...formData,
         quoted_amount: parseFloat(formData.quoted_amount) || 0,
-        gst_applicable_amount: parseFloat(formData.gst_applicable_amount) || 0,
+        gst_applicable_amount: 0, // GST is entered later when quote is closed
       };
 
       await axios.post(`${API}/clients`, payload);
