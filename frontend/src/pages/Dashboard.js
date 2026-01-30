@@ -729,37 +729,20 @@ const Dashboard = () => {
             </div>
 
             {/* Financial Info */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label>Quoted Amount (Pre-GST)</Label>
-                <Input
-                  type="number"
-                  value={formData.quoted_amount}
-                  onChange={(e) =>
-                    setFormData({ ...formData, quoted_amount: e.target.value })
-                  }
-                  placeholder="400000"
-                  data-testid="input-quoted-amount"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>GST Applicable Amount</Label>
-                <Input
-                  type="number"
-                  value={formData.gst_applicable_amount}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      gst_applicable_amount: e.target.value,
-                    })
-                  }
-                  placeholder="100000"
-                  data-testid="input-gst-amount"
-                />
-                <p className="text-xs text-gray-500">
-                  GST @18% will be calculated on this amount
-                </p>
-              </div>
+            <div className="space-y-2">
+              <Label>Quoted Amount (Pre-GST)</Label>
+              <Input
+                type="number"
+                value={formData.quoted_amount}
+                onChange={(e) =>
+                  setFormData({ ...formData, quoted_amount: e.target.value })
+                }
+                placeholder="400000"
+                data-testid="input-quoted-amount"
+              />
+              <p className="text-xs text-gray-500">
+                GST details will be entered when closing the quote (moving to Awaiting Advance)
+              </p>
             </div>
 
             {/* Lead Source */}
