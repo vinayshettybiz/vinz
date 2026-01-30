@@ -134,8 +134,8 @@ class LightbucketAPITester:
             print(f"   Commission: {response['commission_percentage']}%")
         return success
 
-    def test_create_client(self):
-        """Test creating a client"""
+    def test_admin_cannot_create_client(self):
+        """Test that admin cannot create clients (should get 403)"""
         client_data = {
             "customer_name": "Test Customer",
             "event_date": "2024-12-25",
@@ -145,22 +145,45 @@ class LightbucketAPITester:
             "phone": "+91 9876543210",
             "quoted_amount": 500000,
             "gst_applicable_amount": 200000,
-            "sales_agent_id": self.test_agent_id or self.admin_user['id'],
             "lead_source": "Instagram",
             "status": "Potential"
         }
         success, response = self.run_test(
-            "Create Client",
+            "Admin Cannot Create Client (403 Expected)",
             "POST",
             "clients",
-            200,
+            403,  # Expecting 403 Forbidden
             data=client_data
         )
-        if success:
-            self.test_client_id = response['id']
-            print(f"   Created client: {response['customer_name']} (ID: {self.test_client_id})")
-            print(f"   GST Amount: ₹{response['gst_amount']}")
-            print(f"   Balance: ₹{response['balance_amount']}")
+        return success
+
+    def test_sales_agent_cannot_access_reports(self):
+        """Test that sales agent cannot access admin reports (should get 403)"""
+        success, response = self.run_test(
+            "Sales Agent Cannot Access Monthly Sales (403 Expected)",
+            "GET",
+            "reports/monthly-sales",
+            403,  # Expecting 403 Forbidden
+        )
+        return success
+
+    def test_sales_agent_cannot_create_users(self):
+        """Test that sales agent cannot create users (should get 403)"""
+        agent_data = {
+            "name": "Unauthorized Agent",
+            "email": "unauthorized@lightbucket.com",
+            "password": "test123",
+            "role": "sales_agent",
+            "commission_type": "percentage",
+            "commission_percentage": 1.0
+        }
+        success, response = self.run_test(
+            "Sales Agent Cannot Create Users (403 Expected)",
+            "POST",
+            "users",
+            403,  # Expecting 403 Forbidden
+            data=agent_data
+        )
         return success
 
     def test_get_clients(self):
