@@ -6,7 +6,7 @@ from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
 from pathlib import Path
-from pydantic import BaseModel, Field, EmailStr
+from pydantic import BaseModel, Field, EmailStr, validator
 from typing import List, Optional
 import uuid
 from datetime import datetime, timezone, timedelta
@@ -33,17 +33,37 @@ security = HTTPBearer()
 app = FastAPI(title="Lightbucket Productions API")
 api_router = APIRouter(prefix="/api")
 
+# ==================== CONSTANTS ====================
+
+# Fixed Status Options
+VALID_STATUSES = ["Potential", "Awaiting Advance", "Closed", "Lost"]
+
+# Fixed Lost Reasons
+VALID_LOST_REASONS = [
+    "Budget issue",
+    "Others are better",
+    "Delayed follow-up",
+    "Services not matching competitor",
+    "Rude client / self rejected",
+    "We are super busy – no bandwidth"
+]
+
+# Payment stages
+PAYMENT_STAGES = ["Advance", "2nd Payment", "Final Payment"]
+
+GST_RATE = 0.18
+
 # ==================== MODELS ====================
 
 class UserBase(BaseModel):
-    username: str  # For sales agents
-    email: Optional[EmailStr] = None  # Optional, mainly for admin
+    username: str
+    email: Optional[EmailStr] = None
     name: str
-    role: str = "sales_agent"  # admin, sales_agent
+    role: str = "sales_agent"
 
 class UserCreate(UserBase):
     password: str
-    commission_type: Optional[str] = None  # percentage, none
+    commission_type: Optional[str] = None
     commission_percentage: Optional[float] = None
 
 class UserResponse(BaseModel):
@@ -62,7 +82,7 @@ class UserUpdate(BaseModel):
     commission_percentage: Optional[float] = None
 
 class UserLogin(BaseModel):
-    username: str  # Login with username
+    username: str
     password: str
 
 class TokenResponse(BaseModel):
@@ -116,8 +136,7 @@ class ClientCreate(BaseModel):
     quoted_amount: float
     gst_applicable_amount: float
     lead_source: str
-    status: str = "Potential"
-    lost_reason: Optional[str] = None
+    # Status always starts as Potential - not user selectable on creation
 
 class ClientResponse(BaseModel):
     id: str
@@ -132,6 +151,7 @@ class ClientResponse(BaseModel):
     gst_amount: float
     final_costing_with_gst: float
     total_project_value: float
+    total_addons: float
     total_payments: float
     balance_amount: float
     net_receivable: float
@@ -140,6 +160,8 @@ class ClientResponse(BaseModel):
     lead_source: str
     status: str
     lost_reason: Optional[str]
+    production_approval: Optional[str]  # For "super busy" reason
+    quote_locked: bool
     created_at: datetime
     updated_at: datetime
 
@@ -155,6 +177,12 @@ class ClientUpdate(BaseModel):
     lead_source: Optional[str] = None
     status: Optional[str] = None
     lost_reason: Optional[str] = None
+    production_approval: Optional[str] = None
+
+class StatusChangeRequest(BaseModel):
+    status: str
+    lost_reason: Optional[str] = None
+    production_approval: Optional[str] = None
 
 class CRMImport(BaseModel):
     customer_name: str
@@ -165,7 +193,7 @@ class CRMImport(BaseModel):
     events: str
     total_project_value: float
     sales_agent: str
-    status: str = "Closed"
+    status: str = "Potential"
 
 # ==================== AUTH HELPERS ====================
 
@@ -211,7 +239,6 @@ async def require_sales_agent(current_user: dict = Depends(get_current_user)):
 
 @api_router.post("/auth/login", response_model=TokenResponse)
 async def login(credentials: UserLogin):
-    # Try to find user by username
     user = await db.users.find_one({"username": credentials.username}, {"_id": 0})
     if not user or not verify_password(credentials.password, user["password"]):
         raise HTTPException(status_code=401, detail="Invalid username or password")
@@ -233,7 +260,7 @@ async def login(credentials: UserLogin):
 async def get_me(current_user: dict = Depends(get_current_user)):
     return UserResponse(
         id=current_user["id"],
-        username=current_user.get("username", current_user.get("email", "unknown")),  # Fallback for old users
+        username=current_user["username"],
         email=current_user.get("email"),
         name=current_user["name"],
         role=current_user["role"],
@@ -242,16 +269,14 @@ async def get_me(current_user: dict = Depends(get_current_user)):
         created_at=datetime.fromisoformat(current_user["created_at"]) if isinstance(current_user["created_at"], str) else current_user["created_at"]
     )
 
-# ==================== USER ENDPOINTS (Admin Only) ====================
+# ==================== USER ENDPOINTS ====================
 
 @api_router.post("/users", response_model=UserResponse)
 async def create_user(user: UserCreate, admin: dict = Depends(require_admin)):
-    # Check if username already exists
     existing = await db.users.find_one({"username": user.username})
     if existing:
         raise HTTPException(status_code=400, detail="Username already exists")
     
-    # Validate commission settings for sales agents
     if user.role == "sales_agent":
         if not user.commission_type:
             raise HTTPException(status_code=400, detail="Commission type is required for sales agents")
@@ -285,11 +310,10 @@ async def create_user(user: UserCreate, admin: dict = Depends(require_admin)):
 
 @api_router.get("/users", response_model=List[UserResponse])
 async def get_users(current_user: dict = Depends(get_current_user)):
-    # Both admin and sales agent can get users list (for dropdown purposes)
     users = await db.users.find({}, {"_id": 0, "password": 0}).to_list(1000)
     return [UserResponse(
         id=u["id"],
-        username=u.get("username", u.get("email", "unknown")),  # Fallback for old users
+        username=u["username"],
         email=u.get("email"),
         name=u["name"],
         role=u["role"],
@@ -306,7 +330,6 @@ async def update_user(user_id: str, update: UserUpdate, admin: dict = Depends(re
     
     update_data = {k: v for k, v in update.model_dump().items() if v is not None}
     
-    # Validate commission settings
     if "commission_type" in update_data:
         if update_data["commission_type"] == "percentage" and update_data.get("commission_percentage") is None:
             raise HTTPException(status_code=400, detail="Commission percentage required")
@@ -335,9 +358,7 @@ async def delete_user(user_id: str, admin: dict = Depends(require_admin)):
         raise HTTPException(status_code=404, detail="User not found")
     return {"message": "User deleted"}
 
-# ==================== CLIENT ENDPOINTS ====================
-
-GST_RATE = 0.18
+# ==================== CLIENT HELPERS ====================
 
 async def calculate_client_totals(client_id: str, quoted_amount: float, gst_applicable_amount: float):
     gst_amount = gst_applicable_amount * GST_RATE
@@ -360,18 +381,49 @@ async def calculate_client_totals(client_id: str, quoted_amount: float, gst_appl
         "gst_amount": round(gst_amount, 2),
         "final_costing_with_gst": round(final_costing_with_gst, 2),
         "total_project_value": round(total_project_value, 2),
+        "total_addons": round(addons_total, 2),
         "total_payments": round(total_payments, 2),
         "balance_amount": round(max(0, balance_amount), 2),
         "net_receivable": round(max(0, net_receivable), 2)
     }
 
-# Sales Agent Only - Create Client
+def build_client_response(c: dict) -> ClientResponse:
+    return ClientResponse(
+        id=c["id"],
+        customer_name=c["customer_name"],
+        event_date=c["event_date"],
+        events=c["events"],
+        location=c["location"],
+        email=c["email"],
+        phone=c["phone"],
+        quoted_amount=c["quoted_amount"],
+        gst_applicable_amount=c["gst_applicable_amount"],
+        gst_amount=c.get("gst_amount", 0),
+        final_costing_with_gst=c.get("final_costing_with_gst", 0),
+        total_project_value=c.get("total_project_value", 0),
+        total_addons=c.get("total_addons", 0),
+        total_payments=c.get("total_payments", 0),
+        balance_amount=c.get("balance_amount", 0),
+        net_receivable=c.get("net_receivable", 0),
+        sales_agent_id=c["sales_agent_id"],
+        sales_agent_name=c["sales_agent_name"],
+        lead_source=c["lead_source"],
+        status=c["status"],
+        lost_reason=c.get("lost_reason"),
+        production_approval=c.get("production_approval"),
+        quote_locked=c.get("quote_locked", False),
+        created_at=datetime.fromisoformat(c["created_at"]) if isinstance(c["created_at"], str) else c["created_at"],
+        updated_at=datetime.fromisoformat(c["updated_at"]) if isinstance(c["updated_at"], str) else c["updated_at"]
+    )
+
+# ==================== CLIENT ENDPOINTS ====================
+
 @api_router.post("/clients", response_model=ClientResponse)
 async def create_client(client: ClientCreate, current_user: dict = Depends(require_sales_agent)):
+    """Create new client - always starts as Potential status"""
     client_id = str(uuid.uuid4())
     now = datetime.now(timezone.utc).isoformat()
     
-    # Sales agent creates client for themselves
     agent_id = current_user["id"]
     agent_name = current_user["name"]
     
@@ -390,44 +442,22 @@ async def create_client(client: ClientCreate, current_user: dict = Depends(requi
         "sales_agent_id": agent_id,
         "sales_agent_name": agent_name,
         "lead_source": client.lead_source,
-        "status": client.status,
-        "lost_reason": client.lost_reason,
+        "status": "Potential",  # Always starts as Potential
+        "lost_reason": None,
+        "production_approval": None,
+        "quote_locked": False,  # Quote editable until Awaiting Advance
         "created_at": now,
         "updated_at": now,
         **totals
     }
     await db.clients.insert_one(client_doc)
     
-    return ClientResponse(
-        id=client_doc["id"],
-        customer_name=client_doc["customer_name"],
-        event_date=client_doc["event_date"],
-        events=client_doc["events"],
-        location=client_doc["location"],
-        email=client_doc["email"],
-        phone=client_doc["phone"],
-        quoted_amount=client_doc["quoted_amount"],
-        gst_applicable_amount=client_doc["gst_applicable_amount"],
-        gst_amount=client_doc["gst_amount"],
-        final_costing_with_gst=client_doc["final_costing_with_gst"],
-        total_project_value=client_doc["total_project_value"],
-        total_payments=client_doc["total_payments"],
-        balance_amount=client_doc["balance_amount"],
-        net_receivable=client_doc["net_receivable"],
-        sales_agent_id=client_doc["sales_agent_id"],
-        sales_agent_name=client_doc["sales_agent_name"],
-        lead_source=client_doc["lead_source"],
-        status=client_doc["status"],
-        lost_reason=client_doc["lost_reason"],
-        created_at=datetime.fromisoformat(now),
-        updated_at=datetime.fromisoformat(now)
-    )
+    return build_client_response(client_doc)
 
 @api_router.get("/clients", response_model=List[ClientResponse])
 async def get_clients(status: Optional[str] = None, current_user: dict = Depends(get_current_user)):
     query = {}
     
-    # Sales agents can only see their own clients
     if current_user["role"] == "sales_agent":
         query["sales_agent_id"] = current_user["id"]
     
@@ -440,31 +470,7 @@ async def get_clients(status: Optional[str] = None, current_user: dict = Depends
         totals = await calculate_client_totals(c["id"], c["quoted_amount"], c["gst_applicable_amount"])
         c.update(totals)
         await db.clients.update_one({"id": c["id"]}, {"$set": totals})
-        
-        result.append(ClientResponse(
-            id=c["id"],
-            customer_name=c["customer_name"],
-            event_date=c["event_date"],
-            events=c["events"],
-            location=c["location"],
-            email=c["email"],
-            phone=c["phone"],
-            quoted_amount=c["quoted_amount"],
-            gst_applicable_amount=c["gst_applicable_amount"],
-            gst_amount=c["gst_amount"],
-            final_costing_with_gst=c["final_costing_with_gst"],
-            total_project_value=c["total_project_value"],
-            total_payments=c["total_payments"],
-            balance_amount=c["balance_amount"],
-            net_receivable=c["net_receivable"],
-            sales_agent_id=c["sales_agent_id"],
-            sales_agent_name=c["sales_agent_name"],
-            lead_source=c["lead_source"],
-            status=c["status"],
-            lost_reason=c.get("lost_reason"),
-            created_at=datetime.fromisoformat(c["created_at"]) if isinstance(c["created_at"], str) else c["created_at"],
-            updated_at=datetime.fromisoformat(c["updated_at"]) if isinstance(c["updated_at"], str) else c["updated_at"]
-        ))
+        result.append(build_client_response(c))
     return result
 
 @api_router.get("/clients/{client_id}", response_model=ClientResponse)
@@ -473,7 +479,6 @@ async def get_client(client_id: str, current_user: dict = Depends(get_current_us
     if not client:
         raise HTTPException(status_code=404, detail="Client not found")
     
-    # Sales agents can only view their own clients
     if current_user["role"] == "sales_agent" and client["sales_agent_id"] != current_user["id"]:
         raise HTTPException(status_code=403, detail="Access denied")
     
@@ -481,43 +486,38 @@ async def get_client(client_id: str, current_user: dict = Depends(get_current_us
     client.update(totals)
     await db.clients.update_one({"id": client_id}, {"$set": totals})
     
-    return ClientResponse(
-        id=client["id"],
-        customer_name=client["customer_name"],
-        event_date=client["event_date"],
-        events=client["events"],
-        location=client["location"],
-        email=client["email"],
-        phone=client["phone"],
-        quoted_amount=client["quoted_amount"],
-        gst_applicable_amount=client["gst_applicable_amount"],
-        gst_amount=client["gst_amount"],
-        final_costing_with_gst=client["final_costing_with_gst"],
-        total_project_value=client["total_project_value"],
-        total_payments=client["total_payments"],
-        balance_amount=client["balance_amount"],
-        net_receivable=client["net_receivable"],
-        sales_agent_id=client["sales_agent_id"],
-        sales_agent_name=client["sales_agent_name"],
-        lead_source=client["lead_source"],
-        status=client["status"],
-        lost_reason=client.get("lost_reason"),
-        created_at=datetime.fromisoformat(client["created_at"]) if isinstance(client["created_at"], str) else client["created_at"],
-        updated_at=datetime.fromisoformat(client["updated_at"]) if isinstance(client["updated_at"], str) else client["updated_at"]
-    )
+    return build_client_response(client)
 
-# Sales Agent Only - Update Client
 @api_router.put("/clients/{client_id}", response_model=ClientResponse)
 async def update_client(client_id: str, update: ClientUpdate, current_user: dict = Depends(require_sales_agent)):
+    """Update client - Sales Agent only. Quote fields locked after Awaiting Advance."""
     client = await db.clients.find_one({"id": client_id}, {"_id": 0})
     if not client:
         raise HTTPException(status_code=404, detail="Client not found")
     
-    # Sales agent can only update their own clients
     if client["sales_agent_id"] != current_user["id"]:
         raise HTTPException(status_code=403, detail="Access denied")
     
     update_data = {k: v for k, v in update.model_dump().items() if v is not None}
+    
+    # Check if quote is locked (status is Awaiting Advance or beyond)
+    if client.get("quote_locked", False):
+        locked_fields = ["quoted_amount", "gst_applicable_amount"]
+        for field in locked_fields:
+            if field in update_data:
+                raise HTTPException(
+                    status_code=400, 
+                    detail=f"Cannot modify {field} - quote is locked after status moves to Awaiting Advance"
+                )
+    
+    # Don't allow direct status change through this endpoint
+    if "status" in update_data:
+        del update_data["status"]
+    if "lost_reason" in update_data:
+        del update_data["lost_reason"]
+    if "production_approval" in update_data:
+        del update_data["production_approval"]
+    
     update_data["updated_at"] = datetime.now(timezone.utc).isoformat()
     
     await db.clients.update_one({"id": client_id}, {"$set": update_data})
@@ -527,42 +527,139 @@ async def update_client(client_id: str, update: ClientUpdate, current_user: dict
     updated.update(totals)
     await db.clients.update_one({"id": client_id}, {"$set": totals})
     
-    return ClientResponse(
-        id=updated["id"],
-        customer_name=updated["customer_name"],
-        event_date=updated["event_date"],
-        events=updated["events"],
-        location=updated["location"],
-        email=updated["email"],
-        phone=updated["phone"],
-        quoted_amount=updated["quoted_amount"],
-        gst_applicable_amount=updated["gst_applicable_amount"],
-        gst_amount=updated["gst_amount"],
-        final_costing_with_gst=updated["final_costing_with_gst"],
-        total_project_value=updated["total_project_value"],
-        total_payments=updated["total_payments"],
-        balance_amount=updated["balance_amount"],
-        net_receivable=updated["net_receivable"],
-        sales_agent_id=updated["sales_agent_id"],
-        sales_agent_name=updated["sales_agent_name"],
-        lead_source=updated["lead_source"],
-        status=updated["status"],
-        lost_reason=updated.get("lost_reason"),
-        created_at=datetime.fromisoformat(updated["created_at"]) if isinstance(updated["created_at"], str) else updated["created_at"],
-        updated_at=datetime.fromisoformat(updated["updated_at"]) if isinstance(updated["updated_at"], str) else updated["updated_at"]
-    )
+    return build_client_response(updated)
 
-# ==================== PAYMENT ENDPOINTS (Sales Agent Only) ====================
+@api_router.post("/clients/{client_id}/status", response_model=ClientResponse)
+async def change_client_status(client_id: str, request: StatusChangeRequest, current_user: dict = Depends(require_sales_agent)):
+    """
+    Change client status - Sales Agent only (Admin cannot change status)
+    
+    Workflow:
+    - Potential → Awaiting Advance (quote closure) → locks quote fields
+    - Awaiting Advance → Closed (after advance payment received)
+    - Any status → Lost (with mandatory reason)
+    """
+    client = await db.clients.find_one({"id": client_id}, {"_id": 0})
+    if not client:
+        raise HTTPException(status_code=404, detail="Client not found")
+    
+    if client["sales_agent_id"] != current_user["id"]:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    current_status = client["status"]
+    new_status = request.status
+    
+    # Validate status value
+    if new_status not in VALID_STATUSES:
+        raise HTTPException(status_code=400, detail=f"Invalid status. Must be one of: {', '.join(VALID_STATUSES)}")
+    
+    update_data = {"updated_at": datetime.now(timezone.utc).isoformat()}
+    
+    # Handle Lost status
+    if new_status == "Lost":
+        if not request.lost_reason:
+            raise HTTPException(status_code=400, detail="Lost reason is mandatory")
+        if request.lost_reason not in VALID_LOST_REASONS:
+            raise HTTPException(status_code=400, detail=f"Invalid lost reason. Must be one of: {', '.join(VALID_LOST_REASONS)}")
+        
+        # Special case: "We are super busy" requires production approval
+        if request.lost_reason == "We are super busy – no bandwidth":
+            if not request.production_approval:
+                raise HTTPException(
+                    status_code=400, 
+                    detail="Production Manager approval is required for 'We are super busy – no bandwidth' reason"
+                )
+            if request.production_approval not in ["Yes", "No"]:
+                raise HTTPException(status_code=400, detail="Production approval must be 'Yes' or 'No'")
+            update_data["production_approval"] = request.production_approval
+        
+        update_data["lost_reason"] = request.lost_reason
+        update_data["status"] = "Lost"
+    
+    # Handle Potential → Awaiting Advance (Quote closure)
+    elif new_status == "Awaiting Advance":
+        if current_status != "Potential":
+            raise HTTPException(status_code=400, detail="Can only move to 'Awaiting Advance' from 'Potential' status")
+        update_data["status"] = "Awaiting Advance"
+        update_data["quote_locked"] = True  # Lock quote fields
+        update_data["lost_reason"] = None
+        update_data["production_approval"] = None
+    
+    # Handle Awaiting Advance → Closed (after advance payment)
+    elif new_status == "Closed":
+        if current_status != "Awaiting Advance":
+            raise HTTPException(status_code=400, detail="Can only move to 'Closed' from 'Awaiting Advance' status (after advance payment)")
+        
+        # Check if advance payment exists
+        advance_payment = await db.payments.find_one({"client_id": client_id, "payment_stage": "Advance"}, {"_id": 0})
+        if not advance_payment:
+            raise HTTPException(status_code=400, detail="Advance payment is mandatory before marking client as Closed")
+        
+        update_data["status"] = "Closed"
+        update_data["lost_reason"] = None
+        update_data["production_approval"] = None
+    
+    # Handle moving back to Potential (only from Lost)
+    elif new_status == "Potential":
+        if current_status not in ["Lost"]:
+            raise HTTPException(status_code=400, detail="Can only move back to 'Potential' from 'Lost' status")
+        update_data["status"] = "Potential"
+        update_data["lost_reason"] = None
+        update_data["production_approval"] = None
+        update_data["quote_locked"] = False
+    
+    await db.clients.update_one({"id": client_id}, {"$set": update_data})
+    
+    updated = await db.clients.find_one({"id": client_id}, {"_id": 0})
+    totals = await calculate_client_totals(client_id, updated["quoted_amount"], updated["gst_applicable_amount"])
+    updated.update(totals)
+    await db.clients.update_one({"id": client_id}, {"$set": totals})
+    
+    return build_client_response(updated)
+
+# ==================== PAYMENT ENDPOINTS ====================
 
 @api_router.post("/payments", response_model=PaymentResponse)
 async def create_payment(payment: PaymentCreate, current_user: dict = Depends(require_sales_agent)):
+    """
+    Add payment - Sales Agent only
+    
+    Workflow rules:
+    - Advance payment: Only allowed when status is 'Awaiting Advance'
+    - 2nd/Final payments: Only allowed when status is 'Closed' (after advance)
+    """
     client = await db.clients.find_one({"id": payment.client_id}, {"_id": 0})
     if not client:
         raise HTTPException(status_code=404, detail="Client not found")
     
-    # Sales agent can only add payments to their own clients
     if client["sales_agent_id"] != current_user["id"]:
         raise HTTPException(status_code=403, detail="Access denied")
+    
+    current_status = client["status"]
+    payment_stage = payment.payment_stage
+    
+    # Validate payment stage
+    if payment_stage not in PAYMENT_STAGES:
+        raise HTTPException(status_code=400, detail=f"Invalid payment stage. Must be one of: {', '.join(PAYMENT_STAGES)}")
+    
+    # Workflow validation
+    if payment_stage == "Advance":
+        if current_status != "Awaiting Advance":
+            raise HTTPException(
+                status_code=400, 
+                detail="Advance payment can only be added when client status is 'Awaiting Advance'. Please close the quote first."
+            )
+        # Check if advance already exists
+        existing_advance = await db.payments.find_one({"client_id": payment.client_id, "payment_stage": "Advance"})
+        if existing_advance:
+            raise HTTPException(status_code=400, detail="Advance payment already recorded for this client")
+    
+    elif payment_stage in ["2nd Payment", "Final Payment"]:
+        if current_status != "Closed":
+            raise HTTPException(
+                status_code=400, 
+                detail=f"{payment_stage} can only be added when client status is 'Closed'. Advance payment must be received first."
+            )
     
     payment_id = str(uuid.uuid4())
     now = datetime.now(timezone.utc).isoformat()
@@ -596,7 +693,6 @@ async def get_client_payments(client_id: str, current_user: dict = Depends(get_c
     if not client:
         raise HTTPException(status_code=404, detail="Client not found")
     
-    # Sales agents can only view payments for their own clients
     if current_user["role"] == "sales_agent" and client["sales_agent_id"] != current_user["id"]:
         raise HTTPException(status_code=403, detail="Access denied")
     
@@ -612,15 +708,15 @@ async def get_client_payments(client_id: str, current_user: dict = Depends(get_c
         created_at=datetime.fromisoformat(p["created_at"]) if isinstance(p["created_at"], str) else p["created_at"]
     ) for p in payments]
 
-# ==================== ADD-ON ENDPOINTS (Sales Agent Only) ====================
+# ==================== ADD-ON ENDPOINTS ====================
 
 @api_router.post("/addons", response_model=AddOnResponse)
 async def create_addon(addon: AddOnCreate, current_user: dict = Depends(require_sales_agent)):
+    """Add add-on and validate totals"""
     client = await db.clients.find_one({"id": addon.client_id}, {"_id": 0})
     if not client:
         raise HTTPException(status_code=404, detail="Client not found")
     
-    # Sales agent can only add add-ons to their own clients
     if client["sales_agent_id"] != current_user["id"]:
         raise HTTPException(status_code=403, detail="Access denied")
     
@@ -643,6 +739,10 @@ async def create_addon(addon: AddOnCreate, current_user: dict = Depends(require_
     }
     await db.addons.insert_one(addon_doc)
     
+    # Update client totals
+    totals = await calculate_client_totals(addon.client_id, client["quoted_amount"], client["gst_applicable_amount"])
+    await db.clients.update_one({"id": addon.client_id}, {"$set": totals})
+    
     return AddOnResponse(
         id=addon_doc["id"],
         client_id=addon_doc["client_id"],
@@ -661,7 +761,6 @@ async def get_client_addons(client_id: str, current_user: dict = Depends(get_cur
     if not client:
         raise HTTPException(status_code=404, detail="Client not found")
     
-    # Sales agents can only view addons for their own clients
     if current_user["role"] == "sales_agent" and client["sales_agent_id"] != current_user["id"]:
         raise HTTPException(status_code=403, detail="Access denied")
     
@@ -678,11 +777,10 @@ async def get_client_addons(client_id: str, current_user: dict = Depends(get_cur
         created_at=datetime.fromisoformat(a["created_at"]) if isinstance(a["created_at"], str) else a["created_at"]
     ) for a in addons]
 
-# ==================== REPORTS ENDPOINTS (Admin Only) ====================
+# ==================== REPORTS ENDPOINTS ====================
 
 @api_router.get("/reports/summary")
 async def get_reports_summary(current_user: dict = Depends(get_current_user)):
-    # Sales agents get their own summary, admins get company-wide
     query = {}
     if current_user["role"] == "sales_agent":
         query["sales_agent_id"] = current_user["id"]
@@ -708,15 +806,22 @@ async def get_reports_summary(current_user: dict = Depends(get_current_user)):
     
     net_revenue = total_collection - total_gst_collected
     
+    # Count by status
+    status_counts = {s: 0 for s in VALID_STATUSES}
+    for c in clients:
+        if c["status"] in status_counts:
+            status_counts[c["status"]] += 1
+    
     return {
         "total_collection": round(total_collection, 2),
         "gst_collected": round(total_gst_collected, 2),
         "net_revenue": round(max(0, net_revenue), 2),
         "outstanding_balance": round(total_outstanding, 2),
         "total_clients": len(clients),
-        "potential_clients": len([c for c in clients if c["status"] == "Potential"]),
-        "closed_clients": len([c for c in clients if c["status"] == "Closed"]),
-        "lost_clients": len([c for c in clients if c["status"] == "Lost"])
+        "potential_clients": status_counts.get("Potential", 0),
+        "awaiting_advance_clients": status_counts.get("Awaiting Advance", 0),
+        "closed_clients": status_counts.get("Closed", 0),
+        "lost_clients": status_counts.get("Lost", 0)
     }
 
 @api_router.get("/reports/monthly-sales")
@@ -750,25 +855,20 @@ async def get_agent_performance(admin: dict = Depends(require_admin)):
         closed = len(closed_clients)
         conversion = (closed / leads * 100) if leads > 0 else 0
         
-        # Calculate revenue (net of GST)
         gross_revenue = sum(c.get("quoted_amount", 0) for c in closed_clients)
         gst_collected = sum(c.get("gst_applicable_amount", 0) * GST_RATE for c in closed_clients)
-        net_revenue = gross_revenue  # Pre-GST amount is already net
+        net_revenue = gross_revenue
         
-        # Calculate total payments received for closed clients
         total_received = 0
         for c in closed_clients:
             payments = await db.payments.find({"client_id": c["id"]}, {"_id": 0}).to_list(1000)
             total_received += sum(p.get("amount_received", 0) for p in payments)
         
-        # Calculate commission on received amounts (net of GST)
         commission = 0
         if user.get("commission_type") == "percentage" and user.get("commission_percentage"):
-            # Commission on net received (excluding GST portion)
             net_received = total_received - gst_collected
             commission = net_received * (user["commission_percentage"] / 100)
         
-        # Calculate outstanding
         outstanding = sum(c.get("balance_amount", 0) for c in agent_clients)
         
         performance.append({
@@ -809,7 +909,7 @@ async def get_lead_source_report(admin: dict = Depends(require_admin)):
 
 @api_router.get("/reports/commission-summary")
 async def get_commission_summary(admin: dict = Depends(require_admin)):
-    """Get commission summary for all agents - Admin only"""
+    """Enhanced commission summary with per-client breakdown"""
     users = await db.users.find({"role": "sales_agent"}, {"_id": 0, "password": 0}).to_list(1000)
     clients = await db.clients.find({"status": "Closed"}, {"_id": 0}).to_list(1000)
     
@@ -825,7 +925,8 @@ async def get_commission_summary(admin: dict = Depends(require_admin)):
                 "commission_percentage": None,
                 "total_received": 0,
                 "net_received": 0,
-                "commission_earned": 0
+                "commission_earned": 0,
+                "client_commissions": []
             })
             continue
         
@@ -833,10 +934,26 @@ async def get_commission_summary(admin: dict = Depends(require_admin)):
         
         total_received = 0
         total_gst = 0
+        client_commissions = []
+        
         for c in agent_clients:
             payments = await db.payments.find({"client_id": c["id"]}, {"_id": 0}).to_list(1000)
-            total_received += sum(p.get("amount_received", 0) for p in payments)
-            total_gst += c.get("gst_applicable_amount", 0) * GST_RATE
+            client_received = sum(p.get("amount_received", 0) for p in payments)
+            client_gst = c.get("gst_applicable_amount", 0) * GST_RATE
+            client_net = client_received - client_gst
+            client_commission = client_net * (user["commission_percentage"] / 100)
+            
+            total_received += client_received
+            total_gst += client_gst
+            
+            client_commissions.append({
+                "client_id": c["id"],
+                "client_name": c["customer_name"],
+                "total_received": round(client_received, 2),
+                "gst_deducted": round(client_gst, 2),
+                "net_amount": round(client_net, 2),
+                "commission": round(client_commission, 2)
+            })
         
         net_received = total_received - total_gst
         commission = net_received * (user["commission_percentage"] / 100)
@@ -849,7 +966,8 @@ async def get_commission_summary(admin: dict = Depends(require_admin)):
             "commission_percentage": user["commission_percentage"],
             "total_received": round(total_received, 2),
             "net_received": round(net_received, 2),
-            "commission_earned": round(commission, 2)
+            "commission_earned": round(commission, 2),
+            "client_commissions": client_commissions
         })
     
     return {
@@ -857,39 +975,69 @@ async def get_commission_summary(admin: dict = Depends(require_admin)):
         "agent_commissions": agent_commissions
     }
 
-# ==================== SALES AGENT PERSONAL SUMMARY ====================
-
-@api_router.get("/reports/my-summary")
-async def get_my_summary(current_user: dict = Depends(require_sales_agent)):
-    """Sales agent's own summary - their clients only"""
-    clients = await db.clients.find({"sales_agent_id": current_user["id"]}, {"_id": 0}).to_list(1000)
+@api_router.get("/reports/commission-monthly")
+async def get_monthly_commission(admin: dict = Depends(require_admin)):
+    """Monthly and yearly commission totals"""
+    users = await db.users.find({"role": "sales_agent", "commission_type": "percentage"}, {"_id": 0, "password": 0}).to_list(1000)
+    clients = await db.clients.find({"status": "Closed"}, {"_id": 0}).to_list(1000)
     
-    total_collection = 0
-    total_outstanding = 0
+    monthly_data = {}
+    yearly_data = {}
     
-    for c in clients:
-        totals = await calculate_client_totals(c["id"], c["quoted_amount"], c["gst_applicable_amount"])
-        total_collection += totals["total_payments"]
-        total_outstanding += totals["balance_amount"]
-    
-    closed_clients = [c for c in clients if c["status"] == "Closed"]
-    revenue = sum(c.get("quoted_amount", 0) for c in closed_clients)
+    for user in users:
+        if not user.get("commission_percentage"):
+            continue
+        
+        agent_clients = [c for c in clients if c.get("sales_agent_id") == user["id"]]
+        
+        for c in agent_clients:
+            try:
+                created = datetime.fromisoformat(c["created_at"]) if isinstance(c["created_at"], str) else c["created_at"]
+                month_key = created.strftime("%Y-%m")
+                year_key = created.strftime("%Y")
+                
+                payments = await db.payments.find({"client_id": c["id"]}, {"_id": 0}).to_list(1000)
+                client_received = sum(p.get("amount_received", 0) for p in payments)
+                client_gst = c.get("gst_applicable_amount", 0) * GST_RATE
+                client_net = client_received - client_gst
+                commission = client_net * (user["commission_percentage"] / 100)
+                
+                if month_key not in monthly_data:
+                    monthly_data[month_key] = {"month": month_key, "commission": 0}
+                monthly_data[month_key]["commission"] += commission
+                
+                if year_key not in yearly_data:
+                    yearly_data[year_key] = {"year": year_key, "commission": 0}
+                yearly_data[year_key]["commission"] += commission
+            except:
+                pass
     
     return {
-        "total_clients": len(clients),
-        "potential_clients": len([c for c in clients if c["status"] == "Potential"]),
-        "closed_clients": len(closed_clients),
-        "lost_clients": len([c for c in clients if c["status"] == "Lost"]),
-        "total_collection": round(total_collection, 2),
-        "outstanding_balance": round(total_outstanding, 2),
-        "revenue": round(revenue, 2)
+        "monthly": sorted([{"month": k, "commission": round(v["commission"], 2)} for k, v in monthly_data.items()], key=lambda x: x["month"]),
+        "yearly": sorted([{"year": k, "commission": round(v["commission"], 2)} for k, v in yearly_data.items()], key=lambda x: x["year"])
     }
 
-# ==================== CRM INTEGRATION ENDPOINTS ====================
+# ==================== REFERENCE DATA ENDPOINTS ====================
+
+@api_router.get("/reference/statuses")
+async def get_statuses():
+    """Get valid status options"""
+    return {"statuses": VALID_STATUSES}
+
+@api_router.get("/reference/lost-reasons")
+async def get_lost_reasons():
+    """Get valid lost reasons"""
+    return {"reasons": VALID_LOST_REASONS}
+
+@api_router.get("/reference/payment-stages")
+async def get_payment_stages():
+    """Get valid payment stages"""
+    return {"stages": PAYMENT_STAGES}
+
+# ==================== CRM INTEGRATION ====================
 
 @api_router.post("/clients/import")
 async def import_client_crm(data: CRMImport, current_user: dict = Depends(require_sales_agent)):
-    """Import client from external CRM - Sales Agent only"""
     client_id = str(uuid.uuid4())
     now = datetime.now(timezone.utc).isoformat()
     
@@ -908,14 +1056,17 @@ async def import_client_crm(data: CRMImport, current_user: dict = Depends(requir
         "gst_amount": gst_applicable * GST_RATE,
         "final_costing_with_gst": gst_applicable * (1 + GST_RATE),
         "total_project_value": data.total_project_value,
+        "total_addons": 0,
         "total_payments": 0,
         "balance_amount": data.total_project_value + (gst_applicable * GST_RATE),
         "net_receivable": data.total_project_value,
         "sales_agent_id": current_user["id"],
         "sales_agent_name": current_user["name"],
         "lead_source": "CRM Import",
-        "status": data.status,
+        "status": "Potential",
         "lost_reason": None,
+        "production_approval": None,
+        "quote_locked": False,
         "created_at": now,
         "updated_at": now
     }
@@ -923,34 +1074,10 @@ async def import_client_crm(data: CRMImport, current_user: dict = Depends(requir
     
     return {"message": "Client imported successfully", "client_id": client_id}
 
-@api_router.get("/clients/export/{client_id}")
-async def export_client_crm(client_id: str, current_user: dict = Depends(get_current_user)):
-    """Export client data for CRM integration"""
-    client = await db.clients.find_one({"id": client_id}, {"_id": 0})
-    if not client:
-        raise HTTPException(status_code=404, detail="Client not found")
-    
-    # Sales agents can only export their own clients
-    if current_user["role"] == "sales_agent" and client["sales_agent_id"] != current_user["id"]:
-        raise HTTPException(status_code=403, detail="Access denied")
-    
-    return {
-        "customer_name": client["customer_name"],
-        "email": client["email"],
-        "phone": client["phone"],
-        "event_date": client["event_date"],
-        "location": client["location"],
-        "events": client["events"],
-        "total_project_value": client["total_project_value"],
-        "sales_agent": client["sales_agent_name"],
-        "status": client["status"]
-    }
-
 # ==================== SEED DATA ====================
 
 @api_router.post("/seed")
 async def seed_data():
-    """Create initial admin user if not exists"""
     admin = await db.users.find_one({"username": "admin"})
     if not admin:
         admin_id = str(uuid.uuid4())
@@ -973,7 +1100,7 @@ async def seed_data():
 
 @api_router.get("/")
 async def root():
-    return {"message": "Lightbucket Productions API", "version": "1.0.0"}
+    return {"message": "Lightbucket Productions API", "version": "2.0.0"}
 
 @api_router.get("/health")
 async def health():
