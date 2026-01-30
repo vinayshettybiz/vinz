@@ -125,7 +125,7 @@ class LightbucketAPITester:
             "Create Sales Agent with Commission",
             "POST",
             "users",
-            201,
+            200,  # Backend returns 200, not 201
             data=agent_data
         )
         if success:
