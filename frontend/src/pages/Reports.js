@@ -466,6 +466,7 @@ const Reports = () => {
                         <th className="text-right py-3 px-3 font-medium text-gray-500">Project Value</th>
                         <th className="text-right py-3 px-3 font-medium text-gray-500">GST</th>
                         <th className="text-right py-3 px-3 font-medium text-gray-500">Net Value</th>
+                        <th className="text-right py-3 px-3 font-medium text-gray-500">Balance</th>
                         {isAdmin && <th className="text-left py-3 px-3 font-medium text-gray-500">Agent</th>}
                       </tr>
                     </thead>
@@ -477,6 +478,7 @@ const Reports = () => {
                           <td className="py-3 px-3 text-right text-gray-800">{formatFullCurrency(c.total_project_value)}</td>
                           <td className="py-3 px-3 text-right text-amber-600">{formatFullCurrency(c.gst_collected)}</td>
                           <td className="py-3 px-3 text-right font-semibold text-green-600">{formatFullCurrency(c.net_value)}</td>
+                          <td className={`py-3 px-3 text-right font-semibold ${(c.balance_amount || 0) > 0 ? 'text-red-600' : 'text-green-600'}`}>{formatFullCurrency(c.balance_amount || 0)}</td>
                           {isAdmin && <td className="py-3 px-3 text-gray-600">{c.sales_agent}</td>}
                         </tr>
                       ))}
