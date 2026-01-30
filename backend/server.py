@@ -315,9 +315,11 @@ async def create_client(client: ClientCreate, current_user: dict = Depends(get_c
     }
     await db.clients.insert_one(client_doc)
     
-    return ClientResponse(**{k: v for k, v in client_doc.items() if k != "_id"},
-                          created_at=datetime.fromisoformat(now),
-                          updated_at=datetime.fromisoformat(now))
+    # Convert datetime fields for response
+    client_doc["created_at"] = datetime.fromisoformat(now)
+    client_doc["updated_at"] = datetime.fromisoformat(now)
+    
+    return ClientResponse(**{k: v for k, v in client_doc.items() if k != "_id"})
 
 @api_router.get("/clients", response_model=List[ClientResponse])
 async def get_clients(status: Optional[str] = None, current_user: dict = Depends(get_current_user)):
