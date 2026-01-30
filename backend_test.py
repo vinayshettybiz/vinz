@@ -83,6 +83,23 @@ class LightbucketAPITester:
             return True
         return False
 
+    def test_sales_agent_login(self, email, password="agent123"):
+        """Test sales agent login and get token"""
+        success, response = self.run_test(
+            "Sales Agent Login",
+            "POST",
+            "auth/login",
+            200,
+            data={"email": email, "password": password}
+        )
+        if success and 'access_token' in response:
+            self.token = response['access_token']
+            self.agent_user = response['user']
+            print(f"   Logged in as: {self.agent_user['name']} ({self.agent_user['role']})")
+            print(f"   Commission: {self.agent_user.get('commission_type', 'none')} - {self.agent_user.get('commission_percentage', 0)}%")
+            return True
+        return False
+
     def test_get_me(self):
         """Test get current user"""
         return self.run_test("Get Current User", "GET", "auth/me", 200)
