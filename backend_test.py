@@ -186,6 +186,35 @@ class LightbucketAPITester:
         )
         return success
 
+    def test_sales_agent_create_client(self):
+        """Test sales agent creating a client"""
+        client_data = {
+            "customer_name": "Agent Test Customer",
+            "event_date": "2024-12-25",
+            "events": "Wedding",
+            "location": "Mumbai",
+            "email": f"agent_customer_{datetime.now().strftime('%H%M%S')}@example.com",
+            "phone": "+91 9876543210",
+            "quoted_amount": 500000,
+            "gst_applicable_amount": 200000,
+            "lead_source": "Instagram",
+            "status": "Potential"
+        }
+        success, response = self.run_test(
+            "Sales Agent Create Client",
+            "POST",
+            "clients",
+            201,  # Expecting 201 Created
+            data=client_data
+        )
+        if success:
+            self.test_client_id = response['id']
+            print(f"   Created client: {response['customer_name']} (ID: {self.test_client_id})")
+            print(f"   Assigned to: {response['sales_agent_name']}")
+            print(f"   GST Amount: ₹{response['gst_amount']}")
+            print(f"   Balance: ₹{response['balance_amount']}")
+        return success
+
     def test_get_clients(self):
         """Test getting all clients"""
         success, response = self.run_test("Get All Clients", "GET", "clients", 200)
