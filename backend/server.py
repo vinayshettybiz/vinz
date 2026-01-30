@@ -380,11 +380,11 @@ async def update_client(client_id: str, update: ClientUpdate, current_user: dict
     updated.update(totals)
     await db.clients.update_one({"id": client_id}, {"$set": totals})
     
-    return ClientResponse(
-        **updated,
-        created_at=datetime.fromisoformat(updated["created_at"]) if isinstance(updated["created_at"], str) else updated["created_at"],
-        updated_at=datetime.fromisoformat(updated["updated_at"]) if isinstance(updated["updated_at"], str) else updated["updated_at"]
-    )
+    # Convert datetime fields
+    updated["created_at"] = datetime.fromisoformat(updated["created_at"]) if isinstance(updated["created_at"], str) else updated["created_at"]
+    updated["updated_at"] = datetime.fromisoformat(updated["updated_at"]) if isinstance(updated["updated_at"], str) else updated["updated_at"]
+    
+    return ClientResponse(**updated)
 
 @api_router.delete("/clients/{client_id}")
 async def delete_client(client_id: str, admin: dict = Depends(require_admin)):
