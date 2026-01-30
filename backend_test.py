@@ -204,7 +204,7 @@ class LightbucketAPITester:
             "Sales Agent Create Client",
             "POST",
             "clients",
-            200,  # Backend returns 200, not 201
+            201,  # Should return 201 for created
             data=client_data
         )
         if success:
