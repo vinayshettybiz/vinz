@@ -447,9 +447,10 @@ const Reports = () => {
                       <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
                       <XAxis dataKey="month_name" tick={{ fill: "#6B7280", fontSize: 11 }} angle={-45} textAnchor="end" height={80} />
                       <YAxis tickFormatter={formatCurrency} tick={{ fill: "#6B7280", fontSize: 12 }} />
-                      <Tooltip formatter={(value, name) => [formatFullCurrency(value), name === "net_sales" ? "Net Sales" : "GST"]} contentStyle={{ backgroundColor: "white", border: "1px solid #E5E7EB", borderRadius: "8px" }} />
+                      <Tooltip formatter={(value, name) => [formatFullCurrency(value), name === "net_sales" ? "Net Sales" : name === "balance" ? "Balance" : "GST"]} contentStyle={{ backgroundColor: "white", border: "1px solid #E5E7EB", borderRadius: "8px" }} />
                       <Legend />
                       <Bar dataKey="net_sales" name="Net Sales" fill="#7C9082" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="balance" name="Balance" fill="#EF4444" radius={[4, 4, 0, 0]} />
                       <Bar dataKey="gst_collected" name="GST" fill="#F59E0B" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
