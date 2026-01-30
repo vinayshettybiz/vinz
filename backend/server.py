@@ -949,6 +949,9 @@ async def get_event_based_sales(
             yearly_sales[year_key]["net_sales"] += total_project
             yearly_sales[year_key]["deals_count"] += 1
             
+            # Get balance amount
+            balance_amount = c.get("balance_amount", 0)
+            
             filtered_clients.append({
                 "client_id": c["id"],
                 "client_name": c["customer_name"],
@@ -959,6 +962,7 @@ async def get_event_based_sales(
                 "total_project_value": round(total_project, 2),
                 "gst_collected": round(total_gst, 2),
                 "net_value": round(total_project, 2),
+                "balance_amount": round(balance_amount, 2),
                 "sales_agent": c.get("sales_agent_name", "")
             })
         except Exception as e:
