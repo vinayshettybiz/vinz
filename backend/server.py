@@ -851,14 +851,21 @@ async def get_event_based_sales(
     year: Optional[int] = None,
     month: Optional[int] = None,
     agent_id: Optional[str] = None,
-    admin: dict = Depends(require_admin)
+    current_user: dict = Depends(get_current_user)
 ):
     """
     Event-Based Sales Report
     Sales calculated based on EVENT DATE, not payment date
+    Admin can see all agents, Sales Agent can only see their own data
     """
     query = {"status": "Closed"}
-    if agent_id:
+    
+    # Role-based filtering
+    if current_user["role"] == "sales_agent":
+        # Sales agent can only see their own data
+        query["sales_agent_id"] = current_user["id"]
+    elif agent_id and agent_id != "all":
+        # Admin can filter by specific agent
         query["sales_agent_id"] = agent_id
     
     clients = await db.clients.find(query, {"_id": 0}).to_list(1000)
