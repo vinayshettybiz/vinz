@@ -1,0 +1,157 @@
+{
+  "identity": {
+    "persona": "E1",
+    "tone": "Professional Wedding Production meets High-Efficiency Fintech",
+    "core_philosophy": "Fusion over Imitation: Wedding Aesthetics (Soft, Pastel) + Fintech Precision (Data density)"
+  },
+  "typography": {
+    "font_family": {
+      "headings": "Playfair Display, serif",
+      "body": "Inter, sans-serif",
+      "mono": "JetBrains Mono, monospace"
+    },
+    "weights": {
+      "headings": "600",
+      "body": "400",
+      "bold": "600"
+    },
+    "sizes": {
+      "h1": "text-4xl md:text-5xl tracking-tight",
+      "h2": "text-3xl tracking-tight",
+      "h3": "text-2xl tracking-tight",
+      "body": "text-sm leading-relaxed",
+      "small": "text-xs tracking-wide uppercase"
+    },
+    "instructions": "Use Playfair Display for all page titles and major section headers to evoke the wedding brand. Use Inter for all data tables, inputs, and body text for maximum legibility."
+  },
+  "colors": {
+    "palette": {
+      "primary": {
+        "DEFAULT": "#7C9082",
+        "foreground": "#FFFFFF",
+        "hover": "#6B7F70"
+      },
+      "secondary": {
+        "DEFAULT": "#F3F4F6",
+        "foreground": "#1F2937"
+      },
+      "accent": {
+        "DEFAULT": "#E09F7D",
+        "foreground": "#FFFFFF"
+      },
+      "background": "#FDFBF7",
+      "foreground": "#2D3748",
+      "muted": {
+        "DEFAULT": "#F1F5F9",
+        "foreground": "#64748B"
+      },
+      "border": "#E2E8F0",
+      "input": "#E2E8F0",
+      "ring": "#7C9082"
+    },
+    "semantic": {
+      "success": "#10B981",
+      "warning": "#F59E0B",
+      "error": "#EF4444",
+      "info": "#3B82F6"
+    },
+    "gradients": {
+      "subtle_overlay": "linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(124,144,130,0.05) 100%)"
+    },
+    "theme_mode": "light"
+  },
+  "visual_enhancers": {
+    "radius": "0.5rem",
+    "shadows": {
+      "card": "0 1px 2px 0 rgba(0, 0, 0, 0.05)",
+      "dropdown": "0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)",
+      "hover": "0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)"
+    },
+    "textures": {
+      "background_pattern": "url('https://images.unsplash.com/photo-1593043927112-08289c3f1b64?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Njd8MHwxfHNlYXJjaHwxfHxzb2Z0JTIwd2hpdGUlMjBwYXBlciUyMHRleHR1cmV8ZW58MHx8fHwxNzY5NzgwMzgyfDA&ixlib=rb-4.1.0&q=85')"
+    },
+    "glassmorphism": {
+      "enabled": true,
+      "classes": "bg-white/80 backdrop-blur-md border border-white/20"
+    }
+  },
+  "layout": {
+    "container": "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8",
+    "grid_system": {
+      "dashboard": "grid grid-cols-12 gap-6",
+      "card_grid": "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
+    },
+    "spacing": {
+      "section_gap": "py-12",
+      "component_gap": "space-y-6"
+    },
+    "density": {
+      "table": "compact",
+      "form": "comfortable"
+    }
+  },
+  "components": {
+    "Button": {
+      "styles": "rounded-full font-medium transition-all duration-200 active:scale-95",
+      "variants": {
+        "default": "bg-[#7C9082] text-white hover:bg-[#6B7F70] shadow-sm",
+        "outline": "border-2 border-[#7C9082] text-[#7C9082] hover:bg-[#7C9082]/10",
+        "ghost": "hover:bg-gray-100 text-gray-700"
+      }
+    },
+    "Card": {
+      "styles": "bg-white/90 backdrop-blur-sm border border-gray-100 shadow-sm rounded-xl overflow-hidden transition-all hover:shadow-md"
+    },
+    "Table": {
+      "styles": "w-full caption-bottom text-sm",
+      "header": "bg-gray-50/50 border-b border-gray-100 text-xs uppercase tracking-wider font-semibold text-gray-500",
+      "row": "border-b border-gray-50 hover:bg-gray-50/50 transition-colors",
+      "cell": "p-3 align-middle [&:has([role=checkbox])]:pr-0"
+    },
+    "Input": {
+      "styles": "flex h-10 w-full rounded-md border border-input bg-white px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+    }
+  },
+  "image_urls": {
+    "login_hero": {
+      "url": "https://images.unsplash.com/photo-1640020107930-b5a8f9f91ccf?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Nzd8MHwxfHNlYXJjaHwxfHx3ZWRkaW5nJTIwcGhvdG9ncmFwaHklMjBiZWhpbmQlMjB0aGUlMjBzY2VuZXN8ZW58MHx8fHwxNzY5NzgwMzc4fDA&ixlib=rb-4.1.0&q=85",
+      "alt": "Cinematic wedding photography behind the scenes",
+      "usage": "Full height background on login page with overlay"
+    },
+    "avatars": [
+      {
+        "url": "https://images.unsplash.com/photo-1769636929131-56dd60238266?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2NzV8MHwxfHNlYXJjaHwxfHxjcmVhdGl2ZSUyMHByb2Zlc3Npb25hbCUyMHBvcnRyYWl0JTIwc21pbGluZ3xlbnwwfHx8fDE3Njk3ODAzODB8MA&ixlib=rb-4.1.0&q=85",
+        "alt": "Female sales agent avatar"
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1769636930047-4478f12cf430?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2NzV8MHwxfHNlYXJjaHwyfHxjcmVhdGl2ZSUyMHByb2Zlc3Npb25hbCUyMHBvcnRyYWl0JTIwc21pbGluZ3xlbnwwfHx8fDE3Njk3ODAzODB8MA&ixlib=rb-4.1.0&q=85",
+        "alt": "Male sales agent avatar"
+      }
+    ],
+    "texture": {
+      "url": "https://images.unsplash.com/photo-1593043927112-08289c3f1b64?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Njd8MHwxfHNlYXJjaHwxfHxzb2Z0JTIwd2hpdGUlMjBwYXBlciUyMHRleHR1cmV8ZW58MHx8fHwxNzY5NzgwMzgyfDA&ixlib=rb-4.1.0&q=85",
+      "usage": "Subtle background texture for the main dashboard area (opacity 0.05)"
+    }
+  },
+  "universal_guidelines": {
+    "general": [
+      "Avoid 'AI Slop': No generic gradients, no centered layouts without purpose.",
+      "Depth: Use layered design elements with z-index hierarchy.",
+      "Glassmorphism: Use backdrop filters (12-24px blur) for overlays and sticky headers.",
+      "Transitions: No 'transition: all'. Animate specific properties (transform, opacity, colors).",
+      "Alignment: Do not center align the app container. Respect natural reading flow.",
+      "Icons: Use Lucide React icons. No emojis for UI elements."
+    ],
+    "accessibility": [
+      "Contrast: Ensure text meets WCAG AA standards.",
+      "Focus: Visible focus states for all interactive elements.",
+      "Testing: All interactive elements MUST include 'data-testid' attribute."
+    ],
+    "motion": [
+      "Micro-interactions: Hover states, active states, and focus states are mandatory.",
+      "Entrance: Staggered entrance animations for lists and table rows.",
+      "Reduced Motion: Respect 'prefers-reduced-motion' media query."
+    ]
+  },
+  "instructions_to_main_agent": "1. Update tailwind.config.js with the new color palette. 2. Install 'lucide-react' and 'sonner' if not present. 3. Create a 'Layout' component that applies the background texture and font settings. 4. Build the Dashboard Table with high density in mind (py-2 for cells). 5. Use the provided image URLs for the Login page and Avatars."
+}
