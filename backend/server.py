@@ -870,9 +870,11 @@ async def get_event_based_sales(
     """
     Event-Based Sales Report
     Sales calculated based on EVENT DATE, not payment date
+    Includes both 'Awaiting Advance' and 'Closed' status clients (confirmed deals)
     Admin can see all agents, Sales Agent can only see their own data
     """
-    query = {"status": "Closed"}
+    # Include both Awaiting Advance and Closed - these are confirmed deals
+    query = {"status": {"$in": ["Awaiting Advance", "Closed"]}}
     
     # Role-based filtering
     if current_user["role"] == "sales_agent":
