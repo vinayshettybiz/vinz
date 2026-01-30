@@ -310,13 +310,14 @@ async def create_user(user: UserCreate, admin: dict = Depends(require_admin)):
 
 @api_router.get("/users", response_model=List[UserResponse])
 async def get_users(current_user: dict = Depends(get_current_user)):
-    users = await db.users.find({}, {"_id": 0, "password": 0}).to_list(1000)
+    # Only fetch users that have a username (filter out legacy records without username)
+    users = await db.users.find({"username": {"$exists": True, "$ne": None}}, {"_id": 0, "password": 0}).to_list(1000)
     return [UserResponse(
         id=u["id"],
-        username=u["username"],
+        username=u.get("username", ""),
         email=u.get("email"),
-        name=u["name"],
-        role=u["role"],
+        name=u.get("name", "Unknown"),
+        role=u.get("role", "sales_agent"),
         commission_type=u.get("commission_type"),
         commission_percentage=u.get("commission_percentage"),
         created_at=datetime.fromisoformat(u["created_at"]) if isinstance(u["created_at"], str) else u["created_at"]
