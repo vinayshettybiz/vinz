@@ -460,8 +460,10 @@ async def create_addon(addon: AddOnCreate, current_user: dict = Depends(get_curr
     }
     await db.addons.insert_one(addon_doc)
     
-    return AddOnResponse(**{k: v for k, v in addon_doc.items() if k != "_id"},
-                         created_at=datetime.fromisoformat(now))
+    # Convert datetime field for response
+    addon_doc["created_at"] = datetime.fromisoformat(now)
+    
+    return AddOnResponse(**{k: v for k, v in addon_doc.items() if k != "_id"})
 
 @api_router.get("/addons/{client_id}", response_model=List[AddOnResponse])
 async def get_client_addons(client_id: str, current_user: dict = Depends(get_current_user)):
