@@ -333,11 +333,11 @@ async def get_clients(status: Optional[str] = None, current_user: dict = Depends
         c.update(totals)
         await db.clients.update_one({"id": c["id"]}, {"$set": totals})
         
-        result.append(ClientResponse(
-            **{k: v for k, v in c.items()},
-            created_at=datetime.fromisoformat(c["created_at"]) if isinstance(c["created_at"], str) else c["created_at"],
-            updated_at=datetime.fromisoformat(c["updated_at"]) if isinstance(c["updated_at"], str) else c["updated_at"]
-        ))
+        # Convert datetime fields
+        c["created_at"] = datetime.fromisoformat(c["created_at"]) if isinstance(c["created_at"], str) else c["created_at"]
+        c["updated_at"] = datetime.fromisoformat(c["updated_at"]) if isinstance(c["updated_at"], str) else c["updated_at"]
+        
+        result.append(ClientResponse(**c))
     return result
 
 @api_router.get("/clients/{client_id}", response_model=ClientResponse)
