@@ -289,7 +289,7 @@ async def get_users(current_user: dict = Depends(get_current_user)):
     users = await db.users.find({}, {"_id": 0, "password": 0}).to_list(1000)
     return [UserResponse(
         id=u["id"],
-        username=u["username"],
+        username=u.get("username", u.get("email", "unknown")),  # Fallback for old users
         email=u.get("email"),
         name=u["name"],
         role=u["role"],
