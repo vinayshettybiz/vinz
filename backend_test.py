@@ -505,26 +505,26 @@ def main():
             print(f"❌ {test_name} - Exception: {str(e)}")
             failed_tests.append(f"Admin: {test_name}")
     
-    # Get the created agent's email for sales agent testing
-    agent_email = None
+    # Get the created agent's username for sales agent testing
+    agent_username = None
     if tester.test_agent_id:
         try:
-            success, users_response = tester.run_test("Get Users for Agent Email", "GET", "users", 200)
+            success, users_response = tester.run_test("Get Users for Agent Username", "GET", "users", 200)
             if success:
                 for user in users_response:
                     if user['id'] == tester.test_agent_id:
-                        agent_email = user['email']
+                        agent_username = user['username']
                         break
         except:
             pass
     
     # Second test as Sales Agent (if we have an agent)
-    if agent_email:
+    if agent_username:
         print(f"\n🔐 TESTING AS SALES AGENT (Operational Role)")
         print("=" * 60)
         
         # Login as sales agent
-        if tester.test_sales_agent_login(agent_email):
+        if tester.test_sales_agent_login(agent_username):
             # Sales agent specific tests
             sales_agent_tests = [
                 ("Sales Agent Cannot Access Reports", tester.test_sales_agent_cannot_access_reports),
