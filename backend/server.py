@@ -134,7 +134,7 @@ class ClientCreate(BaseModel):
     email: EmailStr
     phone: str
     quoted_amount: float
-    gst_applicable_amount: float
+    gst_applicable_amount: Optional[float] = 0  # GST is entered later when quote is closed
     lead_source: str
     # Status always starts as Potential - not user selectable on creation
 
