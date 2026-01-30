@@ -11,6 +11,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
 } from "../components/ui/dialog";
 import {
   Select,
@@ -34,31 +35,29 @@ import {
   CreditCard,
   Receipt,
   AlertCircle,
+  Lock,
+  CheckCircle,
+  XCircle,
+  ArrowRight,
 } from "lucide-react";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
+// Fixed values from backend
+const VALID_STATUSES = ["Potential", "Awaiting Advance", "Closed", "Lost"];
+const VALID_LOST_REASONS = [
+  "Budget issue",
+  "Others are better",
+  "Delayed follow-up",
+  "Services not matching competitor",
+  "Rude client / self rejected",
+  "We are super busy – no bandwidth"
+];
 const PAYMENT_STAGES = ["Advance", "2nd Payment", "Final Payment"];
 const PAYMENT_MODES = ["Cash", "UPI", "Bank Transfer", "Card"];
 const ACCOUNTS = ["HDFC", "ICICI", "SBI", "Cash", "Other"];
 const ADDON_TYPES = ["Drone", "Extra Photographer", "Album Upgrade", "Pre-Wedding", "Same Day Edit", "Other"];
-
-const LEAD_SOURCES = [
-  "WedMeGood",
-  "Instagram",
-  "Referral",
-  "Direct Call",
-  "Website",
-  "Other",
-];
-
-const LOST_REASONS = [
-  "Cost Too High",
-  "Date Not Available",
-  "Chose Another Vendor",
-  "No Response",
-  "Other",
-];
+const LEAD_SOURCES = ["WedMeGood", "Instagram", "Referral", "Direct Call", "Website", "Other"];
 
 const formatCurrency = (amount) => {
   return new Intl.NumberFormat("en-IN", {
@@ -81,11 +80,17 @@ const ClientDetail = () => {
   const [loading, setLoading] = useState(true);
   
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isStatusModalOpen, setIsStatusModalOpen] = useState(false);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [isAddonModalOpen, setIsAddonModalOpen] = useState(false);
   const [formLoading, setFormLoading] = useState(false);
 
   const [editData, setEditData] = useState({});
+  const [statusData, setStatusData] = useState({
+    status: "",
+    lost_reason: "",
+    production_approval: "",
+  });
   const [paymentData, setPaymentData] = useState({
     payment_stage: "",
     amount_received: "",
@@ -130,11 +135,6 @@ const ClientDetail = () => {
 
   const handleUpdateClient = async (e) => {
     e.preventDefault();
-    if (editData.status === "Lost" && !editData.lost_reason) {
-      toast.error("Please select a reason for lost client");
-      return;
-    }
-
     setFormLoading(true);
     try {
       await axios.put(`${API}/clients/${id}`, {
@@ -144,11 +144,9 @@ const ClientDetail = () => {
         location: editData.location,
         email: editData.email,
         phone: editData.phone,
-        quoted_amount: parseFloat(editData.quoted_amount),
-        gst_applicable_amount: parseFloat(editData.gst_applicable_amount),
+        quoted_amount: client.quote_locked ? undefined : parseFloat(editData.quoted_amount),
+        gst_applicable_amount: client.quote_locked ? undefined : parseFloat(editData.gst_applicable_amount),
         lead_source: editData.lead_source,
-        status: editData.status,
-        lost_reason: editData.status === "Lost" ? editData.lost_reason : null,
       });
       toast.success("Client updated successfully");
       setIsEditModalOpen(false);
@@ -156,6 +154,39 @@ const ClientDetail = () => {
     } catch (error) {
       console.error("Error updating client:", error);
       toast.error(error.response?.data?.detail || "Failed to update client");
+    } finally {
+      setFormLoading(false);
+    }
+  };
+
+  const handleChangeStatus = async (e) => {
+    e.preventDefault();
+    
+    // Validate
+    if (statusData.status === "Lost" && !statusData.lost_reason) {
+      toast.error("Please select a reason for Lost status");
+      return;
+    }
+    
+    if (statusData.lost_reason === "We are super busy – no bandwidth" && !statusData.production_approval) {
+      toast.error("Production Manager approval is required for this reason");
+      return;
+    }
+
+    setFormLoading(true);
+    try {
+      await axios.post(`${API}/clients/${id}/status`, {
+        status: statusData.status,
+        lost_reason: statusData.status === "Lost" ? statusData.lost_reason : null,
+        production_approval: statusData.lost_reason === "We are super busy – no bandwidth" ? statusData.production_approval : null,
+      });
+      toast.success(`Status changed to ${statusData.status}`);
+      setIsStatusModalOpen(false);
+      setStatusData({ status: "", lost_reason: "", production_approval: "" });
+      fetchData();
+    } catch (error) {
+      console.error("Error changing status:", error);
+      toast.error(error.response?.data?.detail || "Failed to change status");
     } finally {
       setFormLoading(false);
     }
@@ -224,17 +255,63 @@ const ClientDetail = () => {
     }
   };
 
+  const openStatusModal = (targetStatus) => {
+    setStatusData({ status: targetStatus, lost_reason: "", production_approval: "" });
+    setIsStatusModalOpen(true);
+  };
+
   const getStatusBadge = (status) => {
     const styles = {
-      Potential: "bg-blue-50 text-blue-700 border-blue-200",
-      Closed: "bg-green-50 text-green-700 border-green-200",
-      Lost: "bg-red-50 text-red-700 border-red-200",
+      "Potential": "bg-blue-50 text-blue-700 border-blue-200",
+      "Awaiting Advance": "bg-amber-50 text-amber-700 border-amber-200",
+      "Closed": "bg-green-50 text-green-700 border-green-200",
+      "Lost": "bg-red-50 text-red-700 border-red-200",
     };
     return (
-      <Badge variant="outline" className={`${styles[status]} font-medium`}>
+      <Badge variant="outline" className={`${styles[status] || styles["Potential"]} font-medium`}>
         {status}
       </Badge>
     );
+  };
+
+  // Determine available payment stages based on status
+  const getAvailablePaymentStages = () => {
+    if (client?.status === "Awaiting Advance") {
+      const hasAdvance = payments.some(p => p.payment_stage === "Advance");
+      return hasAdvance ? [] : ["Advance"];
+    }
+    if (client?.status === "Closed") {
+      return ["2nd Payment", "Final Payment"];
+    }
+    return [];
+  };
+
+  // Determine next possible status actions
+  const getStatusActions = () => {
+    if (!client) return [];
+    
+    const currentStatus = client.status;
+    const actions = [];
+    
+    if (currentStatus === "Potential") {
+      actions.push({ label: "Close Quote (Move to Awaiting Advance)", status: "Awaiting Advance", variant: "default" });
+      actions.push({ label: "Mark as Lost", status: "Lost", variant: "destructive" });
+    }
+    else if (currentStatus === "Awaiting Advance") {
+      const hasAdvance = payments.some(p => p.payment_stage === "Advance");
+      if (hasAdvance) {
+        actions.push({ label: "Mark as Closed", status: "Closed", variant: "default" });
+      }
+      actions.push({ label: "Mark as Lost", status: "Lost", variant: "destructive" });
+    }
+    else if (currentStatus === "Closed") {
+      // No forward status from Closed
+    }
+    else if (currentStatus === "Lost") {
+      actions.push({ label: "Reopen as Potential", status: "Potential", variant: "outline" });
+    }
+    
+    return actions;
   };
 
   if (loading) {
@@ -252,6 +329,9 @@ const ClientDetail = () => {
       </div>
     );
   }
+
+  const availablePaymentStages = getAvailablePaymentStages();
+  const statusActions = getStatusActions();
 
   return (
     <div className="space-y-6" data-testid="client-detail">
@@ -274,9 +354,17 @@ const ClientDetail = () => {
         <CardHeader className="pb-4">
           <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
             <div>
-              <CardTitle className="font-playfair text-2xl text-gray-800">
-                {client.customer_name}
-              </CardTitle>
+              <div className="flex items-center gap-3">
+                <CardTitle className="font-playfair text-2xl text-gray-800">
+                  {client.customer_name}
+                </CardTitle>
+                {client.quote_locked && (
+                  <span className="flex items-center gap-1 text-xs text-amber-600 bg-amber-50 px-2 py-1 rounded-full">
+                    <Lock className="w-3 h-3" />
+                    Quote Locked
+                  </span>
+                )}
+              </div>
               <div className="flex flex-wrap items-center gap-4 mt-2 text-sm text-gray-500">
                 <span className="flex items-center gap-1">
                   <Mail className="w-4 h-4" />
@@ -335,14 +423,55 @@ const ClientDetail = () => {
               <p className="text-sm text-red-700 flex items-center gap-2">
                 <AlertCircle className="w-4 h-4" />
                 Lost Reason: {client.lost_reason}
+                {client.production_approval && (
+                  <span className="ml-2 text-xs bg-red-100 px-2 py-0.5 rounded">
+                    Production Approval: {client.production_approval}
+                  </span>
+                )}
               </p>
             </div>
           )}
         </CardContent>
       </Card>
 
+      {/* Status Workflow Actions - Sales Agent Only */}
+      {!isAdmin && statusActions.length > 0 && (
+        <Card className="border-gray-100 bg-gradient-to-r from-gray-50 to-white">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-lg flex items-center gap-2">
+              <ArrowRight className="w-5 h-5 text-gray-400" />
+              Status Actions
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex flex-wrap gap-3">
+              {statusActions.map((action, idx) => (
+                <Button
+                  key={idx}
+                  variant={action.variant}
+                  onClick={() => openStatusModal(action.status)}
+                  className={action.variant === "destructive" ? "bg-red-500 hover:bg-red-600" : ""}
+                  data-testid={`status-action-${action.status.toLowerCase().replace(/\s/g, '-')}`}
+                >
+                  {action.status === "Closed" && <CheckCircle className="w-4 h-4 mr-2" />}
+                  {action.status === "Lost" && <XCircle className="w-4 h-4 mr-2" />}
+                  {action.label}
+                </Button>
+              ))}
+              
+              {client.status === "Awaiting Advance" && !payments.some(p => p.payment_stage === "Advance") && (
+                <p className="text-sm text-amber-600 flex items-center gap-1 ml-2">
+                  <AlertCircle className="w-4 h-4" />
+                  Add Advance payment to move to Closed
+                </p>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Financial Summary */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
         <Card className="border-gray-100">
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
@@ -353,6 +482,22 @@ const ClientDetail = () => {
                 <p className="text-xs text-gray-500">Quoted Amount</p>
                 <p className="text-lg font-semibold text-gray-800">
                   {formatCurrency(client.quoted_amount)}
+                </p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="border-gray-100">
+          <CardContent className="p-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-lg bg-purple-50 flex items-center justify-center">
+                <Plus className="w-5 h-5 text-purple-600" />
+              </div>
+              <div>
+                <p className="text-xs text-gray-500">Add-ons Total</p>
+                <p className="text-lg font-semibold text-gray-800">
+                  {formatCurrency(client.total_addons)}
                 </p>
               </div>
             </div>
@@ -415,7 +560,7 @@ const ClientDetail = () => {
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
               <CardTitle className="text-lg font-semibold">Payments</CardTitle>
-              {!isAdmin && (
+              {!isAdmin && availablePaymentStages.length > 0 && (
                 <Button
                   size="sm"
                   onClick={() => setIsPaymentModalOpen(true)}
@@ -423,10 +568,15 @@ const ClientDetail = () => {
                   data-testid="add-payment-btn"
                 >
                   <Plus className="w-4 h-4 mr-1" />
-                  Add
+                  Add {availablePaymentStages[0]}
                 </Button>
               )}
             </div>
+            {!isAdmin && client.status === "Potential" && (
+              <p className="text-xs text-amber-600 mt-1">
+                Close quote first to enable payments
+              </p>
+            )}
           </CardHeader>
           <CardContent>
             {payments.length === 0 ? (
@@ -519,6 +669,11 @@ const ClientDetail = () => {
           <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle className="font-playfair text-2xl">Edit Client</DialogTitle>
+              {client.quote_locked && (
+                <DialogDescription className="text-amber-600">
+                  Quote fields (Quoted Amount, GST Applicable Amount) are locked after status moves to Awaiting Advance.
+                </DialogDescription>
+              )}
             </DialogHeader>
 
             <form onSubmit={handleUpdateClient} className="space-y-6 mt-4">
@@ -580,17 +735,25 @@ const ClientDetail = () => {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>Quoted Amount (Pre-GST)</Label>
+                  <Label>
+                    Quoted Amount (Pre-GST)
+                    {client.quote_locked && <Lock className="w-3 h-3 inline ml-1 text-amber-500" />}
+                  </Label>
                   <Input
                     type="number"
                     value={editData.quoted_amount || ""}
                     onChange={(e) =>
                       setEditData({ ...editData, quoted_amount: e.target.value })
                     }
+                    disabled={client.quote_locked}
+                    className={client.quote_locked ? "bg-gray-100" : ""}
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>GST Applicable Amount</Label>
+                  <Label>
+                    GST Applicable Amount
+                    {client.quote_locked && <Lock className="w-3 h-3 inline ml-1 text-amber-500" />}
+                  </Label>
                   <Input
                     type="number"
                     value={editData.gst_applicable_amount || ""}
@@ -600,9 +763,11 @@ const ClientDetail = () => {
                         gst_applicable_amount: e.target.value,
                       })
                     }
+                    disabled={client.quote_locked}
+                    className={client.quote_locked ? "bg-gray-100" : ""}
                   />
                 </div>
-                <div className="space-y-2">
+                <div className="space-y-2 md:col-span-2">
                   <Label>Lead Source</Label>
                   <Select
                     value={editData.lead_source || ""}
@@ -622,48 +787,7 @@ const ClientDetail = () => {
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="space-y-2">
-                  <Label>Status</Label>
-                  <Select
-                    value={editData.status || ""}
-                    onValueChange={(value) =>
-                      setEditData({ ...editData, status: value })
-                    }
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="Potential">Potential</SelectItem>
-                      <SelectItem value="Closed">Closed</SelectItem>
-                      <SelectItem value="Lost">Lost</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
               </div>
-
-              {editData.status === "Lost" && (
-                <div className="space-y-2">
-                  <Label>Lost Reason *</Label>
-                  <Select
-                    value={editData.lost_reason || ""}
-                    onValueChange={(value) =>
-                      setEditData({ ...editData, lost_reason: value })
-                    }
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select reason" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {LOST_REASONS.map((reason) => (
-                        <SelectItem key={reason} value={reason}>
-                          {reason}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
 
               <div className="flex justify-end gap-3 pt-4 border-t border-gray-100">
                 <Button
@@ -680,6 +804,114 @@ const ClientDetail = () => {
                   data-testid="save-client-btn"
                 >
                   {formLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Save Changes"}
+                </Button>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {/* Status Change Modal - Sales Agent Only */}
+      {!isAdmin && (
+        <Dialog open={isStatusModalOpen} onOpenChange={setIsStatusModalOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle className="font-playfair text-xl">
+                Change Status to: {statusData.status}
+              </DialogTitle>
+            </DialogHeader>
+
+            <form onSubmit={handleChangeStatus} className="space-y-4 mt-4">
+              {statusData.status === "Lost" && (
+                <>
+                  <div className="space-y-2">
+                    <Label>Lost Reason *</Label>
+                    <Select
+                      value={statusData.lost_reason}
+                      onValueChange={(value) =>
+                        setStatusData({ ...statusData, lost_reason: value, production_approval: "" })
+                      }
+                    >
+                      <SelectTrigger data-testid="select-lost-reason">
+                        <SelectValue placeholder="Select reason" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {VALID_LOST_REASONS.map((reason) => (
+                          <SelectItem key={reason} value={reason}>
+                            {reason}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {statusData.lost_reason === "We are super busy – no bandwidth" && (
+                    <div className="space-y-2">
+                      <Label>Production Manager Approval *</Label>
+                      <Select
+                        value={statusData.production_approval}
+                        onValueChange={(value) =>
+                          setStatusData({ ...statusData, production_approval: value })
+                        }
+                      >
+                        <SelectTrigger data-testid="select-production-approval">
+                          <SelectValue placeholder="Select approval" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="Yes">Yes - Approved</SelectItem>
+                          <SelectItem value="No">No - Not Approved</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <p className="text-xs text-amber-600">
+                        This reason requires Production Manager approval before proceeding.
+                      </p>
+                    </div>
+                  )}
+                </>
+              )}
+
+              {statusData.status === "Awaiting Advance" && (
+                <div className="p-4 bg-amber-50 rounded-lg border border-amber-100">
+                  <p className="text-sm text-amber-700">
+                    <strong>Important:</strong> Moving to "Awaiting Advance" will lock the quote fields.
+                    You won't be able to modify Quoted Amount or GST Applicable Amount after this.
+                  </p>
+                </div>
+              )}
+
+              {statusData.status === "Closed" && (
+                <div className="p-4 bg-green-50 rounded-lg border border-green-100">
+                  <p className="text-sm text-green-700">
+                    <strong>Confirmed:</strong> Advance payment has been received.
+                    Client will be marked as Closed and remaining payments (2nd, Final) will be enabled.
+                  </p>
+                </div>
+              )}
+
+              {statusData.status === "Potential" && (
+                <div className="p-4 bg-blue-50 rounded-lg border border-blue-100">
+                  <p className="text-sm text-blue-700">
+                    <strong>Reopening:</strong> Client will be moved back to Potential status.
+                    You can restart the sales process.
+                  </p>
+                </div>
+              )}
+
+              <div className="flex justify-end gap-3 pt-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setIsStatusModalOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={formLoading}
+                  className={statusData.status === "Lost" ? "bg-red-500 hover:bg-red-600" : "bg-[#7C9082] hover:bg-[#6B7F70]"}
+                  data-testid="confirm-status-btn"
+                >
+                  {formLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : `Confirm ${statusData.status}`}
                 </Button>
               </div>
             </form>
@@ -708,7 +940,7 @@ const ClientDetail = () => {
                     <SelectValue placeholder="Select stage" />
                   </SelectTrigger>
                   <SelectContent>
-                    {PAYMENT_STAGES.map((stage) => (
+                    {availablePaymentStages.map((stage) => (
                       <SelectItem key={stage} value={stage}>
                         {stage}
                       </SelectItem>
