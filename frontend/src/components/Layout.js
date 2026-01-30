@@ -180,7 +180,7 @@ const Layout = ({ children }) => {
               <DropdownMenuContent align="end" className="w-48">
                 <div className="px-3 py-2">
                   <p className="text-sm font-medium text-gray-800">{user?.name}</p>
-                  <p className="text-xs text-gray-500">{user?.email}</p>
+                  <p className="text-xs text-gray-500">@{user?.username}</p>
                   <p className="text-xs text-gray-400 capitalize mt-1">{user?.role?.replace('_', ' ')}</p>
                 </div>
                 <DropdownMenuSeparator />
