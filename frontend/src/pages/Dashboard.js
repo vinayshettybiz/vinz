@@ -139,7 +139,6 @@ const Dashboard = () => {
       email: "",
       phone: "",
       quoted_amount: "",
-      gst_applicable_amount: "",
       lead_source: "",
     });
   };
