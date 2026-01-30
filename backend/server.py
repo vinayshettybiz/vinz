@@ -826,6 +826,7 @@ async def get_reports_summary(current_user: dict = Depends(get_current_user)):
 
 @api_router.get("/reports/monthly-sales")
 async def get_monthly_sales(admin: dict = Depends(require_admin)):
+    """Legacy endpoint - kept for compatibility"""
     clients = await db.clients.find({"status": "Closed"}, {"_id": 0}).to_list(1000)
     
     monthly = {}
@@ -841,6 +842,482 @@ async def get_monthly_sales(admin: dict = Depends(require_admin)):
             pass
     
     return sorted(monthly.values(), key=lambda x: x["month"])
+
+# ==================== EVENT-BASED SALES REPORTS ====================
+
+@api_router.get("/reports/event-sales")
+async def get_event_based_sales(
+    year: Optional[int] = None,
+    month: Optional[int] = None,
+    agent_id: Optional[str] = None,
+    admin: dict = Depends(require_admin)
+):
+    """
+    Event-Based Sales Report
+    Sales calculated based on EVENT DATE, not payment date
+    """
+    query = {"status": "Closed"}
+    if agent_id:
+        query["sales_agent_id"] = agent_id
+    
+    clients = await db.clients.find(query, {"_id": 0}).to_list(1000)
+    
+    # Group by event date
+    monthly_sales = {}
+    yearly_sales = {}
+    filtered_clients = []
+    
+    for c in clients:
+        try:
+            event_date_str = c.get("event_date", "")
+            if not event_date_str:
+                continue
+            
+            # Parse event date (YYYY-MM-DD format)
+            event_date = datetime.strptime(event_date_str, "%Y-%m-%d")
+            event_year = event_date.year
+            event_month = event_date.month
+            month_key = event_date.strftime("%Y-%m")
+            year_key = str(event_year)
+            
+            # Apply filters
+            if year and event_year != year:
+                continue
+            if month and event_month != month:
+                continue
+            
+            quoted = c.get("quoted_amount", 0)
+            gst_applicable = c.get("gst_applicable_amount", 0)
+            gst_amount = gst_applicable * GST_RATE
+            
+            # Get addons
+            addons = await db.addons.find({"client_id": c["id"]}, {"_id": 0}).to_list(100)
+            addons_total = sum(a.get("cost", 0) for a in addons)
+            addons_gst = sum(a.get("gst_amount", 0) for a in addons)
+            
+            total_project = quoted + addons_total
+            total_gst = gst_amount + addons_gst
+            
+            # Monthly aggregation
+            if month_key not in monthly_sales:
+                monthly_sales[month_key] = {
+                    "month": month_key,
+                    "month_name": event_date.strftime("%B %Y"),
+                    "gross_sales": 0,
+                    "gst_collected": 0,
+                    "net_sales": 0,
+                    "deals_count": 0
+                }
+            monthly_sales[month_key]["gross_sales"] += total_project + total_gst
+            monthly_sales[month_key]["gst_collected"] += total_gst
+            monthly_sales[month_key]["net_sales"] += total_project
+            monthly_sales[month_key]["deals_count"] += 1
+            
+            # Yearly aggregation
+            if year_key not in yearly_sales:
+                yearly_sales[year_key] = {
+                    "year": year_key,
+                    "gross_sales": 0,
+                    "gst_collected": 0,
+                    "net_sales": 0,
+                    "deals_count": 0
+                }
+            yearly_sales[year_key]["gross_sales"] += total_project + total_gst
+            yearly_sales[year_key]["gst_collected"] += total_gst
+            yearly_sales[year_key]["net_sales"] += total_project
+            yearly_sales[year_key]["deals_count"] += 1
+            
+            filtered_clients.append({
+                "client_id": c["id"],
+                "client_name": c["customer_name"],
+                "event_date": event_date_str,
+                "event_month": event_date.strftime("%B %Y"),
+                "quoted_amount": round(quoted, 2),
+                "addons_total": round(addons_total, 2),
+                "total_project_value": round(total_project, 2),
+                "gst_collected": round(total_gst, 2),
+                "net_value": round(total_project, 2),
+                "sales_agent": c.get("sales_agent_name", "")
+            })
+        except Exception as e:
+            continue
+    
+    # Round all values
+    for m in monthly_sales.values():
+        m["gross_sales"] = round(m["gross_sales"], 2)
+        m["gst_collected"] = round(m["gst_collected"], 2)
+        m["net_sales"] = round(m["net_sales"], 2)
+    
+    for y in yearly_sales.values():
+        y["gross_sales"] = round(y["gross_sales"], 2)
+        y["gst_collected"] = round(y["gst_collected"], 2)
+        y["net_sales"] = round(y["net_sales"], 2)
+    
+    return {
+        "report_type": "Event-Based Sales",
+        "description": "Sales calculated based on Event Date month & year",
+        "filters_applied": {"year": year, "month": month, "agent_id": agent_id},
+        "monthly_breakdown": sorted(monthly_sales.values(), key=lambda x: x["month"]),
+        "yearly_breakdown": sorted(yearly_sales.values(), key=lambda x: x["year"]),
+        "clients": filtered_clients,
+        "totals": {
+            "gross_sales": round(sum(m["gross_sales"] for m in monthly_sales.values()), 2),
+            "gst_collected": round(sum(m["gst_collected"] for m in monthly_sales.values()), 2),
+            "net_sales": round(sum(m["net_sales"] for m in monthly_sales.values()), 2),
+            "total_deals": len(filtered_clients)
+        }
+    }
+
+# ==================== CASH FLOW REPORTS ====================
+
+@api_router.get("/reports/cash-flow")
+async def get_cash_flow_report(
+    year: Optional[int] = None,
+    month: Optional[int] = None,
+    agent_id: Optional[str] = None,
+    admin: dict = Depends(require_admin)
+):
+    """
+    Cash Flow Report
+    Money received based on PAYMENT DATE, not event date
+    """
+    # Default to current month if not specified
+    now = datetime.now(timezone.utc)
+    target_year = year or now.year
+    target_month = month or now.month
+    
+    # Get all payments
+    payments = await db.payments.find({}, {"_id": 0}).to_list(10000)
+    
+    # Group by payment date
+    monthly_cash = {}
+    payment_breakdown = {"Advance": 0, "2nd Payment": 0, "Final Payment": 0}
+    filtered_payments = []
+    
+    for p in payments:
+        try:
+            payment_date_str = p.get("date_received", "")
+            if not payment_date_str:
+                continue
+            
+            payment_date = datetime.strptime(payment_date_str, "%Y-%m-%d")
+            payment_year = payment_date.year
+            payment_month = payment_date.month
+            month_key = payment_date.strftime("%Y-%m")
+            
+            # Get client info
+            client = await db.clients.find_one({"id": p["client_id"]}, {"_id": 0})
+            if not client:
+                continue
+            
+            # Filter by agent if specified
+            if agent_id and client.get("sales_agent_id") != agent_id:
+                continue
+            
+            amount = p.get("amount_received", 0)
+            stage = p.get("payment_stage", "")
+            
+            # Monthly aggregation
+            if month_key not in monthly_cash:
+                monthly_cash[month_key] = {
+                    "month": month_key,
+                    "month_name": payment_date.strftime("%B %Y"),
+                    "total_received": 0,
+                    "advances": 0,
+                    "second_payments": 0,
+                    "final_payments": 0,
+                    "payment_count": 0
+                }
+            
+            monthly_cash[month_key]["total_received"] += amount
+            monthly_cash[month_key]["payment_count"] += 1
+            
+            if stage == "Advance":
+                monthly_cash[month_key]["advances"] += amount
+            elif stage == "2nd Payment":
+                monthly_cash[month_key]["second_payments"] += amount
+            elif stage == "Final Payment":
+                monthly_cash[month_key]["final_payments"] += amount
+            
+            # Filter for specific month view
+            if payment_year == target_year and payment_month == target_month:
+                payment_breakdown[stage] = payment_breakdown.get(stage, 0) + amount
+                filtered_payments.append({
+                    "payment_id": p["id"],
+                    "client_id": client["id"],
+                    "client_name": client["customer_name"],
+                    "event_date": client.get("event_date", ""),
+                    "payment_stage": stage,
+                    "amount": round(amount, 2),
+                    "payment_date": payment_date_str,
+                    "mode": p.get("mode_of_payment", ""),
+                    "account": p.get("account_received_in", ""),
+                    "sales_agent": client.get("sales_agent_name", "")
+                })
+        except Exception as e:
+            continue
+    
+    # Round all values
+    for m in monthly_cash.values():
+        m["total_received"] = round(m["total_received"], 2)
+        m["advances"] = round(m["advances"], 2)
+        m["second_payments"] = round(m["second_payments"], 2)
+        m["final_payments"] = round(m["final_payments"], 2)
+    
+    current_month_data = monthly_cash.get(f"{target_year}-{target_month:02d}", {
+        "month": f"{target_year}-{target_month:02d}",
+        "month_name": datetime(target_year, target_month, 1).strftime("%B %Y"),
+        "total_received": 0,
+        "advances": 0,
+        "second_payments": 0,
+        "final_payments": 0,
+        "payment_count": 0
+    })
+    
+    return {
+        "report_type": "Cash Flow (Payments Received)",
+        "description": "Money received based on Payment Date, not Event Date",
+        "filters_applied": {"year": target_year, "month": target_month, "agent_id": agent_id},
+        "current_month": current_month_data,
+        "current_month_breakdown": {
+            "advances": round(payment_breakdown.get("Advance", 0), 2),
+            "second_payments": round(payment_breakdown.get("2nd Payment", 0), 2),
+            "final_payments": round(payment_breakdown.get("Final Payment", 0), 2),
+            "total": round(sum(payment_breakdown.values()), 2)
+        },
+        "monthly_trend": sorted(monthly_cash.values(), key=lambda x: x["month"]),
+        "payments_detail": filtered_payments
+    }
+
+# ==================== ADVANCE TRACKING ====================
+
+@api_router.get("/reports/advances")
+async def get_advances_report(
+    year: Optional[int] = None,
+    month: Optional[int] = None,
+    agent_id: Optional[str] = None,
+    admin: dict = Depends(require_admin)
+):
+    """
+    Advance Tracking Report
+    Shows advances received with client and event details
+    """
+    now = datetime.now(timezone.utc)
+    target_year = year or now.year
+    target_month = month or now.month
+    
+    # Get all advance payments
+    payments = await db.payments.find({"payment_stage": "Advance"}, {"_id": 0}).to_list(10000)
+    
+    advances_list = []
+    monthly_advances = {}
+    
+    for p in payments:
+        try:
+            payment_date_str = p.get("date_received", "")
+            if not payment_date_str:
+                continue
+            
+            payment_date = datetime.strptime(payment_date_str, "%Y-%m-%d")
+            payment_year = payment_date.year
+            payment_month = payment_date.month
+            month_key = payment_date.strftime("%Y-%m")
+            
+            # Get client info
+            client = await db.clients.find_one({"id": p["client_id"]}, {"_id": 0})
+            if not client:
+                continue
+            
+            # Filter by agent
+            if agent_id and client.get("sales_agent_id") != agent_id:
+                continue
+            
+            amount = p.get("amount_received", 0)
+            event_date_str = client.get("event_date", "")
+            event_month = ""
+            if event_date_str:
+                try:
+                    event_date = datetime.strptime(event_date_str, "%Y-%m-%d")
+                    event_month = event_date.strftime("%B %Y")
+                except:
+                    pass
+            
+            # Monthly aggregation
+            if month_key not in monthly_advances:
+                monthly_advances[month_key] = {
+                    "month": month_key,
+                    "month_name": payment_date.strftime("%B %Y"),
+                    "count": 0,
+                    "total_amount": 0
+                }
+            monthly_advances[month_key]["count"] += 1
+            monthly_advances[month_key]["total_amount"] += amount
+            
+            # Filter for specific month
+            if payment_year == target_year and payment_month == target_month:
+                advances_list.append({
+                    "client_id": client["id"],
+                    "client_name": client["customer_name"],
+                    "event_date": event_date_str,
+                    "event_month": event_month,
+                    "advance_date": payment_date_str,
+                    "advance_amount": round(amount, 2),
+                    "quoted_amount": round(client.get("quoted_amount", 0), 2),
+                    "mode": p.get("mode_of_payment", ""),
+                    "account": p.get("account_received_in", ""),
+                    "sales_agent": client.get("sales_agent_name", "")
+                })
+        except Exception as e:
+            continue
+    
+    # Round values
+    for m in monthly_advances.values():
+        m["total_amount"] = round(m["total_amount"], 2)
+    
+    current_month_key = f"{target_year}-{target_month:02d}"
+    current_month_data = monthly_advances.get(current_month_key, {
+        "month": current_month_key,
+        "month_name": datetime(target_year, target_month, 1).strftime("%B %Y"),
+        "count": 0,
+        "total_amount": 0
+    })
+    
+    return {
+        "report_type": "Advance Tracking",
+        "description": "Advances received with event and client details",
+        "filters_applied": {"year": target_year, "month": target_month, "agent_id": agent_id},
+        "current_month_summary": {
+            "month_name": current_month_data["month_name"],
+            "advances_count": current_month_data["count"],
+            "total_value": round(current_month_data["total_amount"], 2)
+        },
+        "advances_list": advances_list,
+        "monthly_trend": sorted(monthly_advances.values(), key=lambda x: x["month"])
+    }
+
+# ==================== DASHBOARD SUMMARY WIDGETS ====================
+
+@api_router.get("/reports/dashboard-widgets")
+async def get_dashboard_widgets(admin: dict = Depends(require_admin)):
+    """
+    Dashboard Summary Widgets for Admin
+    Separates Event-Based Sales from Cash Flow
+    """
+    now = datetime.now(timezone.utc)
+    current_year = now.year
+    current_month = now.month
+    current_month_key = f"{current_year}-{current_month:02d}"
+    
+    # Get all closed clients
+    closed_clients = await db.clients.find({"status": "Closed"}, {"_id": 0}).to_list(1000)
+    all_clients = await db.clients.find({}, {"_id": 0}).to_list(1000)
+    
+    # Event-Based Sales Calculations
+    event_year_sales = 0
+    event_year_gst = 0
+    event_month_sales = 0
+    event_month_gst = 0
+    event_year_deals = 0
+    event_month_deals = 0
+    
+    for c in closed_clients:
+        try:
+            event_date_str = c.get("event_date", "")
+            if not event_date_str:
+                continue
+            
+            event_date = datetime.strptime(event_date_str, "%Y-%m-%d")
+            quoted = c.get("quoted_amount", 0)
+            gst_applicable = c.get("gst_applicable_amount", 0)
+            gst = gst_applicable * GST_RATE
+            
+            # Get addons
+            addons = await db.addons.find({"client_id": c["id"]}, {"_id": 0}).to_list(100)
+            addons_total = sum(a.get("cost", 0) for a in addons)
+            addons_gst = sum(a.get("gst_amount", 0) for a in addons)
+            
+            total_value = quoted + addons_total
+            total_gst = gst + addons_gst
+            
+            # Current year (event-based)
+            if event_date.year == current_year:
+                event_year_sales += total_value
+                event_year_gst += total_gst
+                event_year_deals += 1
+            
+            # Current month (event-based)
+            if event_date.year == current_year and event_date.month == current_month:
+                event_month_sales += total_value
+                event_month_gst += total_gst
+                event_month_deals += 1
+        except:
+            continue
+    
+    # Cash Flow Calculations (payment-date based)
+    payments = await db.payments.find({}, {"_id": 0}).to_list(10000)
+    
+    cash_month_total = 0
+    cash_month_advances = 0
+    advances_count = 0
+    
+    for p in payments:
+        try:
+            payment_date_str = p.get("date_received", "")
+            if not payment_date_str:
+                continue
+            
+            payment_date = datetime.strptime(payment_date_str, "%Y-%m-%d")
+            amount = p.get("amount_received", 0)
+            
+            if payment_date.year == current_year and payment_date.month == current_month:
+                cash_month_total += amount
+                if p.get("payment_stage") == "Advance":
+                    cash_month_advances += amount
+                    advances_count += 1
+        except:
+            continue
+    
+    # Outstanding Balance (company-wide)
+    total_outstanding = 0
+    for c in all_clients:
+        if c.get("status") != "Lost":
+            total_outstanding += c.get("balance_amount", 0)
+    
+    return {
+        "event_based_widgets": {
+            "label": "Event-Based Sales",
+            "description": "Sales calculated by Event Date",
+            "current_year": {
+                "year": current_year,
+                "net_sales": round(event_year_sales, 2),
+                "gst_collected": round(event_year_gst, 2),
+                "gross_sales": round(event_year_sales + event_year_gst, 2),
+                "deals_count": event_year_deals
+            },
+            "current_month": {
+                "month_name": now.strftime("%B %Y"),
+                "net_sales": round(event_month_sales, 2),
+                "gst_collected": round(event_month_gst, 2),
+                "gross_sales": round(event_month_sales + event_month_gst, 2),
+                "deals_count": event_month_deals
+            }
+        },
+        "cash_flow_widgets": {
+            "label": "Cash Flow (Payments Received)",
+            "description": "Money received by Payment Date",
+            "current_month": {
+                "month_name": now.strftime("%B %Y"),
+                "total_received": round(cash_month_total, 2),
+                "advances_received": round(cash_month_advances, 2),
+                "advances_count": advances_count
+            }
+        },
+        "outstanding_widget": {
+            "label": "Outstanding Balance",
+            "total_outstanding": round(total_outstanding, 2),
+            "active_clients": len([c for c in all_clients if c.get("status") not in ["Lost"]])
+        }
+    }
 
 @api_router.get("/reports/agent-performance")
 async def get_agent_performance(admin: dict = Depends(require_admin)):
