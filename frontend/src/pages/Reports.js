@@ -201,10 +201,23 @@ const Reports = () => {
       "Total Project Value": c.total_project_value,
       "GST Collected": c.gst_collected,
       "Net Value": c.net_value,
+      "Balance": c.balance_amount || 0,
       "Sales Agent": c.sales_agent
     })));
+    
+    // Add monthly breakdown sheet with balance
+    const monthlyWs = XLSX.utils.json_to_sheet(eventSales.monthly_breakdown.map(m => ({
+      "Month": m.month_name,
+      "Net Sales": m.net_sales,
+      "GST Collected": m.gst_collected,
+      "Gross Sales": m.gross_sales,
+      "Balance": m.balance || 0,
+      "Deals": m.deals_count
+    })));
+    
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Event Sales");
+    XLSX.utils.book_append_sheet(wb, ws, "Client Details");
+    XLSX.utils.book_append_sheet(wb, monthlyWs, "Monthly Summary");
     XLSX.writeFile(wb, `Event_Sales_Report_${eventYearFilter || "All"}.xlsx`);
     toast.success("Report downloaded successfully");
   };
