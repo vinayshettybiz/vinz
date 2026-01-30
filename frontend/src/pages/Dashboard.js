@@ -123,7 +123,16 @@ const Dashboard = () => {
       fetchData();
     } catch (error) {
       console.error("Error creating client:", error);
-      const message = error.response?.data?.detail || "Failed to create client";
+      let message = "Failed to create client";
+      if (error.response?.data?.detail) {
+        const detail = error.response.data.detail;
+        if (Array.isArray(detail)) {
+          // Pydantic validation errors
+          message = detail.map(e => e.msg || e).join(", ");
+        } else if (typeof detail === 'string') {
+          message = detail;
+        }
+      }
       toast.error(message);
     } finally {
       setFormLoading(false);
