@@ -352,11 +352,11 @@ async def get_client(client_id: str, current_user: dict = Depends(get_current_us
     client.update(totals)
     await db.clients.update_one({"id": client_id}, {"$set": totals})
     
-    return ClientResponse(
-        **client,
-        created_at=datetime.fromisoformat(client["created_at"]) if isinstance(client["created_at"], str) else client["created_at"],
-        updated_at=datetime.fromisoformat(client["updated_at"]) if isinstance(client["updated_at"], str) else client["updated_at"]
-    )
+    # Convert datetime fields
+    client["created_at"] = datetime.fromisoformat(client["created_at"]) if isinstance(client["created_at"], str) else client["created_at"]
+    client["updated_at"] = datetime.fromisoformat(client["updated_at"]) if isinstance(client["updated_at"], str) else client["updated_at"]
+    
+    return ClientResponse(**client)
 
 @api_router.put("/clients/{client_id}", response_model=ClientResponse)
 async def update_client(client_id: str, update: ClientUpdate, current_user: dict = Depends(get_current_user)):
