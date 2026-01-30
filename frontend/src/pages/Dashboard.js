@@ -318,20 +318,24 @@ const Dashboard = () => {
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Customer</th>
-                  <th>Event</th>
-                  <th>Quoted Amount</th>
-                  <th>GST (18%)</th>
-                  <th>Balance</th>
-                  <th>Agent</th>
-                  <th>Source</th>
-                  <th>Status</th>
+                  <th className="text-left py-3 px-4 font-medium text-gray-500 uppercase text-xs">Customer</th>
+                  <th className="text-left py-3 px-4 font-medium text-gray-500 uppercase text-xs">Event</th>
+                  <th className="text-right py-3 px-4 font-medium text-gray-500 uppercase text-xs">Quoted Amount</th>
+                  {(activeTab === "closed" || activeTab === "awaiting" || activeTab === "all") && (
+                    <th className="text-right py-3 px-4 font-medium text-gray-500 uppercase text-xs">GST (18%)</th>
+                  )}
+                  {(activeTab === "closed" || activeTab === "awaiting" || activeTab === "all") && (
+                    <th className="text-right py-3 px-4 font-medium text-gray-500 uppercase text-xs">Balance</th>
+                  )}
+                  <th className="text-left py-3 px-4 font-medium text-gray-500 uppercase text-xs">Agent</th>
+                  <th className="text-left py-3 px-4 font-medium text-gray-500 uppercase text-xs">Source</th>
+                  <th className="text-left py-3 px-4 font-medium text-gray-500 uppercase text-xs">Status</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredClients.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="text-center py-12 text-gray-500">
+                    <td colSpan={activeTab === "potential" || activeTab === "lost" ? 6 : 8} className="text-center py-12 text-gray-500">
                       No clients found
                     </td>
                   </tr>
@@ -339,9 +343,9 @@ const Dashboard = () => {
                   filteredClients.map((client) => (
                     <tr
                       key={client.id}
-                      className="stagger-item hover:bg-gray-50/50 transition-colors"
+                      className="stagger-item hover:bg-gray-50/50 transition-colors border-b border-gray-50"
                     >
-                      <td>
+                      <td className="py-3 px-4">
                         <div>
                           <p className="font-medium text-gray-800">
                             {client.customer_name}
@@ -358,7 +362,7 @@ const Dashboard = () => {
                           </div>
                         </div>
                       </td>
-                      <td>
+                      <td className="py-3 px-4">
                         <div>
                           <p className="text-gray-800">{client.events}</p>
                           <div className="flex items-center gap-2 mt-1 text-xs text-gray-500">
@@ -369,28 +373,28 @@ const Dashboard = () => {
                           </div>
                         </div>
                       </td>
-                      <td className="font-medium text-gray-800">
+                      <td className="py-3 px-4 text-right font-medium text-gray-800">
                         {formatCurrency(client.quoted_amount)}
                       </td>
-                      <td className="text-gray-600">
-                        {formatCurrency(client.gst_amount)}
-                      </td>
-                      <td
-                        className={`font-medium ${
-                          client.balance_amount > 0
-                            ? "text-amber-600"
-                            : "text-green-600"
-                        }`}
-                      >
-                        {formatCurrency(client.balance_amount)}
-                      </td>
-                      <td className="text-gray-600">{client.sales_agent_name}</td>
-                      <td>
+                      {(activeTab === "closed" || activeTab === "awaiting" || activeTab === "all") && (
+                        <td className="py-3 px-4 text-right text-gray-600">
+                          {client.status === "Potential" || client.status === "Lost" ? "-" : formatCurrency(client.gst_amount)}
+                        </td>
+                      )}
+                      {(activeTab === "closed" || activeTab === "awaiting" || activeTab === "all") && (
+                        <td className={`py-3 px-4 text-right font-medium ${
+                          client.balance_amount > 0 ? "text-amber-600" : "text-green-600"
+                        }`}>
+                          {client.status === "Potential" || client.status === "Lost" ? "-" : formatCurrency(client.balance_amount)}
+                        </td>
+                      )}
+                      <td className="py-3 px-4 text-gray-600">{client.sales_agent_name}</td>
+                      <td className="py-3 px-4">
                         <Badge variant="secondary" className="font-normal">
                           {client.lead_source}
                         </Badge>
                       </td>
-                      <td>{getStatusBadge(client.status)}</td>
+                      <td className="py-3 px-4">{getStatusBadge(client.status)}</td>
                     </tr>
                   ))
                 )}
