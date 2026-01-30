@@ -423,10 +423,11 @@ async def create_payment(payment: PaymentCreate, current_user: dict = Depends(ge
 @api_router.get("/payments/{client_id}", response_model=List[PaymentResponse])
 async def get_client_payments(client_id: str, current_user: dict = Depends(get_current_user)):
     payments = await db.payments.find({"client_id": client_id}, {"_id": 0}).to_list(1000)
-    return [PaymentResponse(
-        **p,
-        created_at=datetime.fromisoformat(p["created_at"]) if isinstance(p["created_at"], str) else p["created_at"]
-    ) for p in payments]
+    result = []
+    for p in payments:
+        p["created_at"] = datetime.fromisoformat(p["created_at"]) if isinstance(p["created_at"], str) else p["created_at"]
+        result.append(PaymentResponse(**p))
+    return result
 
 @api_router.delete("/payments/{payment_id}")
 async def delete_payment(payment_id: str, admin: dict = Depends(require_admin)):
