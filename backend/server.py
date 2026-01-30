@@ -233,7 +233,7 @@ async def login(credentials: UserLogin):
 async def get_me(current_user: dict = Depends(get_current_user)):
     return UserResponse(
         id=current_user["id"],
-        username=current_user["username"],
+        username=current_user.get("username", current_user.get("email", "unknown")),  # Fallback for old users
         email=current_user.get("email"),
         name=current_user["name"],
         role=current_user["role"],
