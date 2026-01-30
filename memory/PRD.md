@@ -56,13 +56,28 @@ Track sales revenue while separating GST amounts (which are a liability, not com
 - Auto-update of project totals
 
 ### Reports & Analytics ✅ (Enhanced Jan 30, 2026)
-- **Event-Based Sales:** Revenue by Event Date
+- **Event-Based Sales:** Revenue by Event Date with month-wise balance
 - **Cash Flow:** Money received by Payment Date
 - **Advance Tracking:** Advances with event details
 - **Agent Performance:** Leads, conversion, revenue (Admin only)
 - **Commission Report:** Commission calculations (Admin only)
-- **XLS Download:** Export reports to Excel
+- **XLS Download:** Export reports to Excel with monthly summary sheets
 - **Sales Agent Access:** Agents can now view their own reports
+
+---
+
+## GST Workflow (Updated Jan 30, 2026) ✅
+**Important:** GST is NOT entered when creating a new client. The workflow is:
+1. **Create Client (Potential status):** Only basic info + Quoted Amount (Pre-GST)
+2. **Close Quote (Move to Awaiting Advance):** GST Applicable Amount is entered at this stage
+3. **GST @18% is automatically calculated** and quote is locked
+
+---
+
+## Dashboard Tables (Updated Jan 30, 2026) ✅
+**Conditional columns based on tab:**
+- **Potential / Lost tabs:** Show Customer, Event, Quoted Amount, Source, Status
+- **Closed / Awaiting / All tabs:** Also show GST (18%), Balance columns
 
 ---
 
@@ -73,16 +88,16 @@ Track sales revenue while separating GST amounts (which are a liability, not com
 - `GET /api/auth/me` - Get current user
 
 ### Users (Admin only for create/update/delete)
-- `GET /api/users` - List users (filters legacy records without username)
+- `GET /api/users` - List users
 - `POST /api/users` - Create sales agent
 - `PUT /api/users/{id}` - Update user
 - `DELETE /api/users/{id}` - Delete user
 
 ### Clients
 - `GET /api/clients` - List clients (filtered by role)
-- `POST /api/clients` - Create client (Sales Agent only)
+- `POST /api/clients` - Create client (without GST)
 - `PUT /api/clients/{id}` - Update client
-- `POST /api/clients/{id}/status` - Change status
+- `POST /api/clients/{id}/status` - Change status (includes GST input for Awaiting Advance)
 
 ### Payments
 - `POST /api/payments` - Add payment
@@ -94,35 +109,11 @@ Track sales revenue while separating GST amounts (which are a liability, not com
 
 ### Reports (Both Admin and Sales Agent)
 - `GET /api/reports/dashboard-widgets` - Summary widgets
-- `GET /api/reports/event-sales` - Event-based sales report
+- `GET /api/reports/event-sales` - Event-based sales with balance breakdown
 - `GET /api/reports/cash-flow` - Cash flow report
 - `GET /api/reports/advances` - Advance tracking
 - `GET /api/reports/agent-performance` - Agent performance (Admin only)
 - `GET /api/reports/commission-summary` - Commission report (Admin only)
-
----
-
-## Database Schema
-
-### users
-```
-{ id, username, password, name, email?, role, commission_type, commission_percentage, created_at }
-```
-
-### clients
-```
-{ id, customer_name, event_date, events, location, email, phone, quoted_amount, gst_applicable_amount, gst_amount, total_project_value, sales_agent_id, status, lost_reason?, production_approval?, quote_locked, created_at, updated_at }
-```
-
-### payments
-```
-{ id, client_id, payment_stage, amount_received, mode_of_payment, account_received_in, date_received, created_at }
-```
-
-### addons
-```
-{ id, client_id, addon_type, cost, gst_applicable, gst_amount, total_cost, added_date, created_at }
-```
 
 ---
 
@@ -134,9 +125,16 @@ Track sales revenue while separating GST amounts (which are a liability, not com
 
 ## Changelog
 
-### Jan 30, 2026
+### Jan 30, 2026 (Session 2)
+- **GST WORKFLOW FIX:** Removed GST field from Add Client form. GST is now entered only when closing quote (moving to Awaiting Advance)
+- **DASHBOARD FIX:** Added proper column headers to agent dashboard table
+- **BALANCE COLUMN:** Added Balance column to client tables (conditional for Closed/Awaiting tabs)
+- **REPORTS BALANCE:** Added Total Balance widget and month-wise balance breakdown in Event Sales report
+- **XLS EXPORT:** Enhanced to include balance data and monthly summary sheet
+
+### Jan 30, 2026 (Session 1)
 - **BUG FIX:** Fixed User Management KeyError - filtered users without username field
-- **FEATURE:** Added XLS download to all reports (Event Sales, Cash Flow, Advances)
+- **FEATURE:** Added XLS download to all reports
 - **FEATURE:** Sales agents can now access Reports page (their own data only)
 - **UI:** Added "My Reports" link in Sales Agent navigation
 
