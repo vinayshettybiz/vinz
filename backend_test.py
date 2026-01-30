@@ -493,13 +493,64 @@ def main():
     
     failed_tests = []
     
+    # First test as Admin
+    print("\n🔐 TESTING AS ADMIN (View-Only Role)")
+    print("=" * 60)
+    
     for test_name, test_func in tests:
         try:
             if not test_func():
-                failed_tests.append(test_name)
+                failed_tests.append(f"Admin: {test_name}")
         except Exception as e:
             print(f"❌ {test_name} - Exception: {str(e)}")
-            failed_tests.append(test_name)
+            failed_tests.append(f"Admin: {test_name}")
+    
+    # Get the created agent's email for sales agent testing
+    agent_email = None
+    if tester.test_agent_id:
+        try:
+            success, users_response = tester.run_test("Get Users for Agent Email", "GET", "users", 200)
+            if success:
+                for user in users_response:
+                    if user['id'] == tester.test_agent_id:
+                        agent_email = user['email']
+                        break
+        except:
+            pass
+    
+    # Second test as Sales Agent (if we have an agent)
+    if agent_email:
+        print(f"\n🔐 TESTING AS SALES AGENT (Operational Role)")
+        print("=" * 60)
+        
+        # Login as sales agent
+        if tester.test_sales_agent_login(agent_email):
+            # Sales agent specific tests
+            sales_agent_tests = [
+                ("Sales Agent Cannot Access Reports", tester.test_sales_agent_cannot_access_reports),
+                ("Sales Agent Cannot Create Users", tester.test_sales_agent_cannot_create_users),
+                ("Sales Agent Create Client", tester.test_sales_agent_create_client),
+                ("Get Client Detail", tester.test_get_client_detail),
+                ("Update Client", tester.test_update_client),
+                ("Add Payment", tester.test_add_payment),
+                ("Get Payments", tester.test_get_payments),
+                ("Add Add-on", tester.test_add_addon),
+                ("Get Add-ons", tester.test_get_addons),
+                ("GST Calculation", tester.test_gst_calculation),
+            ]
+            
+            for test_name, test_func in sales_agent_tests:
+                try:
+                    if not test_func():
+                        failed_tests.append(f"Sales Agent: {test_name}")
+                except Exception as e:
+                    print(f"❌ {test_name} - Exception: {str(e)}")
+                    failed_tests.append(f"Sales Agent: {test_name}")
+        else:
+            failed_tests.append("Sales Agent: Login Failed")
+    else:
+        print("\n⚠️  Skipping Sales Agent tests - no agent created")
+        failed_tests.append("Sales Agent: No agent available for testing")
     
     # Print results
     print("\n" + "=" * 60)
