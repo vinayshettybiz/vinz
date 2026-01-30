@@ -1,0 +1,656 @@
+import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
+import axios from "axios";
+import { useAuth } from "../context/AuthContext";
+import { Button } from "../components/ui/button";
+import { Input } from "../components/ui/input";
+import { Badge } from "../components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "../components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../components/ui/select";
+import { Label } from "../components/ui/label";
+import { toast } from "sonner";
+import {
+  Plus,
+  Search,
+  Users,
+  IndianRupee,
+  TrendingUp,
+  Clock,
+  ChevronRight,
+  Calendar,
+  MapPin,
+  Phone,
+  Mail,
+  Loader2,
+  X,
+} from "lucide-react";
+
+const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+
+const LEAD_SOURCES = [
+  "WedMeGood",
+  "Instagram",
+  "Referral",
+  "Direct Call",
+  "Website",
+  "Other",
+];
+
+const LOST_REASONS = [
+  "Cost Too High",
+  "Date Not Available",
+  "Chose Another Vendor",
+  "No Response",
+  "Other",
+];
+
+const formatCurrency = (amount) => {
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(amount);
+};
+
+const Dashboard = () => {
+  const { user } = useAuth();
+  const [clients, setClients] = useState([]);
+  const [users, setUsers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [activeTab, setActiveTab] = useState("all");
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [formLoading, setFormLoading] = useState(false);
+  const [summary, setSummary] = useState(null);
+
+  const [formData, setFormData] = useState({
+    customer_name: "",
+    event_date: "",
+    events: "",
+    location: "",
+    email: "",
+    phone: "",
+    quoted_amount: "",
+    gst_applicable_amount: "",
+    sales_agent_id: "",
+    lead_source: "",
+    status: "Potential",
+    lost_reason: "",
+  });
+
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  const fetchData = async () => {
+    try {
+      const [clientsRes, usersRes, summaryRes] = await Promise.all([
+        axios.get(`${API}/clients`),
+        axios.get(`${API}/users`),
+        axios.get(`${API}/reports/summary`),
+      ]);
+      setClients(clientsRes.data);
+      setUsers(usersRes.data);
+      setSummary(summaryRes.data);
+    } catch (error) {
+      console.error("Error fetching data:", error);
+      toast.error("Failed to load data");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCreateClient = async (e) => {
+    e.preventDefault();
+    if (!formData.customer_name || !formData.email || !formData.phone) {
+      toast.error("Please fill all required fields");
+      return;
+    }
+
+    if (formData.status === "Lost" && !formData.lost_reason) {
+      toast.error("Please select a reason for lost client");
+      return;
+    }
+
+    setFormLoading(true);
+    try {
+      const payload = {
+        ...formData,
+        quoted_amount: parseFloat(formData.quoted_amount) || 0,
+        gst_applicable_amount: parseFloat(formData.gst_applicable_amount) || 0,
+        sales_agent_id: formData.sales_agent_id || user.id,
+      };
+
+      await axios.post(`${API}/clients`, payload);
+      toast.success("Client created successfully");
+      setIsModalOpen(false);
+      resetForm();
+      fetchData();
+    } catch (error) {
+      console.error("Error creating client:", error);
+      toast.error(error.response?.data?.detail || "Failed to create client");
+    } finally {
+      setFormLoading(false);
+    }
+  };
+
+  const resetForm = () => {
+    setFormData({
+      customer_name: "",
+      event_date: "",
+      events: "",
+      location: "",
+      email: "",
+      phone: "",
+      quoted_amount: "",
+      gst_applicable_amount: "",
+      sales_agent_id: "",
+      lead_source: "",
+      status: "Potential",
+      lost_reason: "",
+    });
+  };
+
+  const filteredClients = clients.filter((client) => {
+    const matchesSearch =
+      client.customer_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      client.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      client.phone.includes(searchQuery);
+
+    const matchesTab =
+      activeTab === "all" ||
+      client.status.toLowerCase() === activeTab.toLowerCase();
+
+    return matchesSearch && matchesTab;
+  });
+
+  const getStatusBadge = (status) => {
+    const styles = {
+      Potential: "bg-blue-50 text-blue-700 border-blue-200",
+      Closed: "bg-green-50 text-green-700 border-green-200",
+      Lost: "bg-red-50 text-red-700 border-red-200",
+    };
+    return (
+      <Badge variant="outline" className={`${styles[status]} font-medium`}>
+        {status}
+      </Badge>
+    );
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="w-8 h-8 animate-spin text-[#7C9082]" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6" data-testid="dashboard">
+      {/* Page header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 className="font-playfair text-3xl font-semibold text-gray-800">
+            Sales Dashboard
+          </h1>
+          <p className="text-gray-500 mt-1">
+            Manage your clients and track sales performance
+          </p>
+        </div>
+        <Button
+          onClick={() => setIsModalOpen(true)}
+          className="bg-[#7C9082] hover:bg-[#6B7F70] text-white rounded-xl"
+          data-testid="add-client-btn"
+        >
+          <Plus className="w-4 h-4 mr-2" />
+          Add Client
+        </Button>
+      </div>
+
+      {/* Stats cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center">
+              <Users className="w-5 h-5 text-blue-600" />
+            </div>
+            <div>
+              <p className="text-sm text-gray-500">Total Clients</p>
+              <p className="text-2xl font-semibold text-gray-800">
+                {summary?.total_clients || 0}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-lg bg-green-50 flex items-center justify-center">
+              <IndianRupee className="w-5 h-5 text-green-600" />
+            </div>
+            <div>
+              <p className="text-sm text-gray-500">Net Revenue</p>
+              <p className="text-2xl font-semibold text-gray-800">
+                {formatCurrency(summary?.net_revenue || 0)}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-lg bg-amber-50 flex items-center justify-center">
+              <TrendingUp className="w-5 h-5 text-amber-600" />
+            </div>
+            <div>
+              <p className="text-sm text-gray-500">Total Collection</p>
+              <p className="text-2xl font-semibold text-gray-800">
+                {formatCurrency(summary?.total_collection || 0)}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-lg bg-red-50 flex items-center justify-center">
+              <Clock className="w-5 h-5 text-red-600" />
+            </div>
+            <div>
+              <p className="text-sm text-gray-500">Outstanding</p>
+              <p className="text-2xl font-semibold text-gray-800">
+                {formatCurrency(summary?.outstanding_balance || 0)}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Clients table */}
+      <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+        {/* Table header */}
+        <div className="p-4 border-b border-gray-100">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+            <div className="relative flex-1 max-w-md">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+              <Input
+                placeholder="Search clients..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-10 bg-gray-50 border-gray-200"
+                data-testid="search-input"
+              />
+            </div>
+            <Tabs value={activeTab} onValueChange={setActiveTab}>
+              <TabsList className="bg-gray-100">
+                <TabsTrigger value="all" data-testid="tab-all">
+                  All ({clients.length})
+                </TabsTrigger>
+                <TabsTrigger value="potential" data-testid="tab-potential">
+                  Potential ({summary?.potential_clients || 0})
+                </TabsTrigger>
+                <TabsTrigger value="closed" data-testid="tab-closed">
+                  Closed ({summary?.closed_clients || 0})
+                </TabsTrigger>
+                <TabsTrigger value="lost" data-testid="tab-lost">
+                  Lost ({summary?.lost_clients || 0})
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+          </div>
+        </div>
+
+        {/* Table */}
+        <div className="overflow-x-auto">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Customer</th>
+                <th>Event</th>
+                <th>Quoted Amount</th>
+                <th>GST (18%)</th>
+                <th>Balance</th>
+                <th>Agent</th>
+                <th>Source</th>
+                <th>Status</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredClients.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="text-center py-12 text-gray-500">
+                    No clients found
+                  </td>
+                </tr>
+              ) : (
+                filteredClients.map((client, index) => (
+                  <tr
+                    key={client.id}
+                    className="stagger-item hover:bg-gray-50/50 transition-colors"
+                  >
+                    <td>
+                      <div>
+                        <p className="font-medium text-gray-800">
+                          {client.customer_name}
+                        </p>
+                        <div className="flex items-center gap-3 mt-1 text-xs text-gray-500">
+                          <span className="flex items-center gap-1">
+                            <Mail className="w-3 h-3" />
+                            {client.email}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Phone className="w-3 h-3" />
+                            {client.phone}
+                          </span>
+                        </div>
+                      </div>
+                    </td>
+                    <td>
+                      <div>
+                        <p className="text-gray-800">{client.events}</p>
+                        <div className="flex items-center gap-2 mt-1 text-xs text-gray-500">
+                          <Calendar className="w-3 h-3" />
+                          {client.event_date}
+                          <MapPin className="w-3 h-3 ml-2" />
+                          {client.location}
+                        </div>
+                      </div>
+                    </td>
+                    <td className="font-medium text-gray-800">
+                      {formatCurrency(client.quoted_amount)}
+                    </td>
+                    <td className="text-gray-600">
+                      {formatCurrency(client.gst_amount)}
+                    </td>
+                    <td
+                      className={`font-medium ${
+                        client.balance_amount > 0
+                          ? "text-amber-600"
+                          : "text-green-600"
+                      }`}
+                    >
+                      {formatCurrency(client.balance_amount)}
+                    </td>
+                    <td className="text-gray-600">{client.sales_agent_name}</td>
+                    <td>
+                      <Badge variant="secondary" className="font-normal">
+                        {client.lead_source}
+                      </Badge>
+                    </td>
+                    <td>{getStatusBadge(client.status)}</td>
+                    <td>
+                      <Link to={`/client/${client.id}`}>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="hover:bg-gray-100"
+                          data-testid={`view-client-${client.id}`}
+                        >
+                          <ChevronRight className="w-4 h-4" />
+                        </Button>
+                      </Link>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Add Client Modal */}
+      <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="font-playfair text-2xl">
+              Add New Client
+            </DialogTitle>
+          </DialogHeader>
+
+          <form onSubmit={handleCreateClient} className="space-y-6 mt-4">
+            {/* Customer Info */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Customer Name *</Label>
+                <Input
+                  value={formData.customer_name}
+                  onChange={(e) =>
+                    setFormData({ ...formData, customer_name: e.target.value })
+                  }
+                  placeholder="Enter customer name"
+                  data-testid="input-customer-name"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Email *</Label>
+                <Input
+                  type="email"
+                  value={formData.email}
+                  onChange={(e) =>
+                    setFormData({ ...formData, email: e.target.value })
+                  }
+                  placeholder="customer@email.com"
+                  data-testid="input-email"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Phone *</Label>
+                <Input
+                  value={formData.phone}
+                  onChange={(e) =>
+                    setFormData({ ...formData, phone: e.target.value })
+                  }
+                  placeholder="+91 98765 43210"
+                  data-testid="input-phone"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Location</Label>
+                <Input
+                  value={formData.location}
+                  onChange={(e) =>
+                    setFormData({ ...formData, location: e.target.value })
+                  }
+                  placeholder="City / Venue"
+                  data-testid="input-location"
+                />
+              </div>
+            </div>
+
+            {/* Event Info */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Event Date</Label>
+                <Input
+                  type="date"
+                  value={formData.event_date}
+                  onChange={(e) =>
+                    setFormData({ ...formData, event_date: e.target.value })
+                  }
+                  data-testid="input-event-date"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Events</Label>
+                <Input
+                  value={formData.events}
+                  onChange={(e) =>
+                    setFormData({ ...formData, events: e.target.value })
+                  }
+                  placeholder="Engagement, Wedding, Reception"
+                  data-testid="input-events"
+                />
+              </div>
+            </div>
+
+            {/* Financial Info */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Quoted Amount (Pre-GST)</Label>
+                <Input
+                  type="number"
+                  value={formData.quoted_amount}
+                  onChange={(e) =>
+                    setFormData({ ...formData, quoted_amount: e.target.value })
+                  }
+                  placeholder="400000"
+                  data-testid="input-quoted-amount"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>GST Applicable Amount</Label>
+                <Input
+                  type="number"
+                  value={formData.gst_applicable_amount}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      gst_applicable_amount: e.target.value,
+                    })
+                  }
+                  placeholder="100000"
+                  data-testid="input-gst-amount"
+                />
+                <p className="text-xs text-gray-500">
+                  GST @18% will be calculated on this amount
+                </p>
+              </div>
+            </div>
+
+            {/* Assignment */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Sales Agent</Label>
+                <Select
+                  value={formData.sales_agent_id}
+                  onValueChange={(value) =>
+                    setFormData({ ...formData, sales_agent_id: value })
+                  }
+                >
+                  <SelectTrigger data-testid="select-agent">
+                    <SelectValue placeholder="Select agent" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {users
+                      .filter((u) => u.role === "sales_agent" || u.role === "admin")
+                      .map((u) => (
+                        <SelectItem key={u.id} value={u.id}>
+                          {u.name}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Lead Source</Label>
+                <Select
+                  value={formData.lead_source}
+                  onValueChange={(value) =>
+                    setFormData({ ...formData, lead_source: value })
+                  }
+                >
+                  <SelectTrigger data-testid="select-source">
+                    <SelectValue placeholder="Select source" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {LEAD_SOURCES.map((source) => (
+                      <SelectItem key={source} value={source}>
+                        {source}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            {/* Status */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Status</Label>
+                <Select
+                  value={formData.status}
+                  onValueChange={(value) =>
+                    setFormData({ ...formData, status: value })
+                  }
+                >
+                  <SelectTrigger data-testid="select-status">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Potential">Potential</SelectItem>
+                    <SelectItem value="Closed">Closed</SelectItem>
+                    <SelectItem value="Lost">Lost</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              {formData.status === "Lost" && (
+                <div className="space-y-2">
+                  <Label>Lost Reason *</Label>
+                  <Select
+                    value={formData.lost_reason}
+                    onValueChange={(value) =>
+                      setFormData({ ...formData, lost_reason: value })
+                    }
+                  >
+                    <SelectTrigger data-testid="select-lost-reason">
+                      <SelectValue placeholder="Select reason" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {LOST_REASONS.map((reason) => (
+                        <SelectItem key={reason} value={reason}>
+                          {reason}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+            </div>
+
+            {/* Actions */}
+            <div className="flex justify-end gap-3 pt-4 border-t border-gray-100">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setIsModalOpen(false);
+                  resetForm();
+                }}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={formLoading}
+                className="bg-[#7C9082] hover:bg-[#6B7F70]"
+                data-testid="submit-client-btn"
+              >
+                {formLoading ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  "Create Client"
+                )}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+};
+
+export default Dashboard;
