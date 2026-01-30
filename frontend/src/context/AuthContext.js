@@ -31,8 +31,8 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const login = async (email, password) => {
-    const response = await axios.post(`${API}/auth/login`, { email, password });
+  const login = async (username, password) => {
+    const response = await axios.post(`${API}/auth/login`, { username, password });
     const { access_token, user: userData } = response.data;
     localStorage.setItem("token", access_token);
     axios.defaults.headers.common["Authorization"] = `Bearer ${access_token}`;

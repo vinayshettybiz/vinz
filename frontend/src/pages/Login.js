@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { Camera, Eye, EyeOff, Loader2 } from "lucide-react";
 
 const Login = () => {
-  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -17,14 +17,14 @@ const Login = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!email || !password) {
-      toast.error("Please enter email and password");
+    if (!username || !password) {
+      toast.error("Please enter username and password");
       return;
     }
 
     setLoading(true);
     try {
-      await login(email, password);
+      await login(username, password);
       toast.success("Welcome back!");
       navigate("/");
     } catch (error) {
@@ -84,17 +84,17 @@ const Login = () => {
           {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-5">
             <div className="space-y-2">
-              <Label htmlFor="email" className="text-gray-700">
-                Email address
+              <Label htmlFor="username" className="text-gray-700">
+                Username
               </Label>
               <Input
-                id="email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@lightbucket.com"
+                id="username"
+                type="text"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="Enter your username"
                 className="h-12 bg-white border-gray-200 focus:border-[#7C9082] focus:ring-[#7C9082]/20"
-                data-testid="login-email-input"
+                data-testid="login-username-input"
               />
             </div>
 
@@ -143,7 +143,7 @@ const Login = () => {
           {/* Demo credentials hint */}
           <div className="mt-8 p-4 bg-gray-50 rounded-xl border border-gray-100">
             <p className="text-xs text-gray-500 text-center">
-              Demo: admin@lightbucket.com / admin123
+              Demo Admin: username <strong>admin</strong> / password <strong>admin123</strong>
             </p>
           </div>
         </div>

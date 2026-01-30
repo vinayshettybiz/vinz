@@ -67,7 +67,7 @@ const UserManagement = () => {
 
   const [formData, setFormData] = useState({
     name: "",
-    email: "",
+    username: "",
     password: "",
     role: "sales_agent",
     commission_type: "",
@@ -107,7 +107,7 @@ const UserManagement = () => {
 
   const handleCreateUser = async (e) => {
     e.preventDefault();
-    if (!formData.name || !formData.email || !formData.password) {
+    if (!formData.name || !formData.username || !formData.password) {
       toast.error("Please fill all required fields");
       return;
     }
@@ -130,7 +130,7 @@ const UserManagement = () => {
           ? parseFloat(formData.commission_percentage) 
           : null,
       });
-      toast.success("User created successfully");
+      toast.success("Sales agent created successfully");
       setIsCreateModalOpen(false);
       resetForm();
       fetchData();
@@ -200,7 +200,7 @@ const UserManagement = () => {
   const resetForm = () => {
     setFormData({
       name: "",
-      email: "",
+      username: "",
       password: "",
       role: "sales_agent",
       commission_type: "",
@@ -310,7 +310,7 @@ const UserManagement = () => {
                         </div>
                         <div>
                           <p className="font-medium text-gray-800">{user.name}</p>
-                          <p className="text-sm text-gray-500">{user.email}</p>
+                          <p className="text-sm text-gray-500">@{user.username}</p>
                         </div>
                       </div>
                       
@@ -405,7 +405,7 @@ const UserManagement = () => {
                   </div>
                   <div>
                     <p className="font-medium text-gray-800">{user.name}</p>
-                    <p className="text-sm text-gray-500">{user.email}</p>
+                    <p className="text-sm text-gray-500">@{user.username}</p>
                   </div>
                 </div>
                 <Badge
@@ -443,16 +443,18 @@ const UserManagement = () => {
             </div>
 
             <div className="space-y-2">
-              <Label>Email *</Label>
+              <Label>Username *</Label>
               <Input
-                type="email"
-                value={formData.email}
+                value={formData.username}
                 onChange={(e) =>
-                  setFormData({ ...formData, email: e.target.value })
+                  setFormData({ ...formData, username: e.target.value.toLowerCase().replace(/\s/g, '') })
                 }
-                placeholder="agent@lightbucket.com"
-                data-testid="input-user-email"
+                placeholder="Enter username (no spaces)"
+                data-testid="input-user-username"
               />
+              <p className="text-xs text-gray-500">
+                This will be used to login. No spaces allowed.
+              </p>
             </div>
 
             <div className="space-y-2">
