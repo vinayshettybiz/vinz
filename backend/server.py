@@ -468,10 +468,11 @@ async def create_addon(addon: AddOnCreate, current_user: dict = Depends(get_curr
 @api_router.get("/addons/{client_id}", response_model=List[AddOnResponse])
 async def get_client_addons(client_id: str, current_user: dict = Depends(get_current_user)):
     addons = await db.addons.find({"client_id": client_id}, {"_id": 0}).to_list(1000)
-    return [AddOnResponse(
-        **a,
-        created_at=datetime.fromisoformat(a["created_at"]) if isinstance(a["created_at"], str) else a["created_at"]
-    ) for a in addons]
+    result = []
+    for a in addons:
+        a["created_at"] = datetime.fromisoformat(a["created_at"]) if isinstance(a["created_at"], str) else a["created_at"]
+        result.append(AddOnResponse(**a))
+    return result
 
 @api_router.delete("/addons/{addon_id}")
 async def delete_addon(addon_id: str, admin: dict = Depends(require_admin)):
