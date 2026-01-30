@@ -67,14 +67,14 @@ class LightbucketAPITester:
         """Test seeding admin user"""
         return self.run_test("Seed Admin User", "POST", "seed", 200)
 
-    def test_login(self, email="admin@lightbucket.com", password="admin123"):
+    def test_login(self, username="admin", password="admin123"):
         """Test login and get token"""
         success, response = self.run_test(
             "Admin Login",
             "POST",
             "auth/login",
             200,
-            data={"email": email, "password": password}
+            data={"username": username, "password": password}
         )
         if success and 'access_token' in response:
             self.token = response['access_token']
