@@ -582,8 +582,21 @@ async def change_client_status(client_id: str, request: StatusChangeRequest, cur
     elif new_status == "Awaiting Advance":
         if current_status != "Potential":
             raise HTTPException(status_code=400, detail="Can only move to 'Awaiting Advance' from 'Potential' status")
+        
+        # GST Applicable Amount is required when moving to Awaiting Advance
+        if request.gst_applicable_amount is None:
+            raise HTTPException(status_code=400, detail="GST Applicable Amount is required when closing the quote")
+        
+        # Calculate GST
+        gst_amount = request.gst_applicable_amount * 0.18
+        total_project_value = client["quoted_amount"] + gst_amount
+        
         update_data["status"] = "Awaiting Advance"
         update_data["quote_locked"] = True  # Lock quote fields
+        update_data["gst_applicable_amount"] = request.gst_applicable_amount
+        update_data["gst_amount"] = gst_amount
+        update_data["total_project_value"] = total_project_value
+        update_data["balance_amount"] = total_project_value  # Full amount pending
         update_data["lost_reason"] = None
         update_data["production_approval"] = None
     
