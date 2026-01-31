@@ -841,10 +841,18 @@ async def get_reports_summary(current_user: dict = Depends(get_current_user)):
         if c["status"] in status_counts:
             status_counts[c["status"]] += 1
     
+    # Calculate gross revenue (total project value of all closed clients)
+    gross_revenue = sum(
+        c.get("total_project_value", 0) 
+        for c in clients 
+        if c["status"] == "Closed"
+    )
+    
     return {
         "total_collection": round(total_collection, 2),
         "gst_collected": round(gst_collected, 2),
         "net_revenue": round(max(0, net_revenue), 2),
+        "gross_revenue": round(gross_revenue, 2),
         "outstanding_balance": round(total_outstanding, 2),
         "total_clients": len(clients),
         "potential_clients": status_counts.get("Potential", 0),
