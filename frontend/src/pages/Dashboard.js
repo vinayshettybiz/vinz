@@ -328,7 +328,9 @@ const Dashboard = () => {
               <thead>
                 <tr>
                   <th className="text-left py-3 px-4 font-medium text-gray-500 uppercase text-xs">Customer</th>
+                  <th className="text-left py-3 px-4 font-medium text-gray-500 uppercase text-xs">Phone</th>
                   <th className="text-left py-3 px-4 font-medium text-gray-500 uppercase text-xs">Event</th>
+                  <th className="text-left py-3 px-4 font-medium text-gray-500 uppercase text-xs">Location</th>
                   <th className="text-right py-3 px-4 font-medium text-gray-500 uppercase text-xs">Quoted Amount</th>
                   {(activeTab === "closed" || activeTab === "awaiting" || activeTab === "all") && (
                     <th className="text-right py-3 px-4 font-medium text-gray-500 uppercase text-xs">GST (18%)</th>
@@ -344,7 +346,7 @@ const Dashboard = () => {
               <tbody>
                 {filteredClients.length === 0 ? (
                   <tr>
-                    <td colSpan={activeTab === "potential" || activeTab === "lost" ? 6 : 8} className="text-center py-12 text-gray-500">
+                    <td colSpan={activeTab === "potential" || activeTab === "lost" ? 8 : 10} className="text-center py-12 text-gray-500">
                       No clients found
                     </td>
                   </tr>
@@ -356,32 +358,18 @@ const Dashboard = () => {
                     >
                       <td className="py-3 px-4">
                         <div>
-                          <p className="font-medium text-gray-800">
-                            {client.customer_name}
-                          </p>
-                          <div className="flex items-center gap-3 mt-1 text-xs text-gray-500">
-                            <span className="flex items-center gap-1">
-                              <Mail className="w-3 h-3" />
-                              {client.email}
-                            </span>
-                            <span className="flex items-center gap-1">
-                              <Phone className="w-3 h-3" />
-                              {client.phone}
-                            </span>
-                          </div>
+                          <p className="font-medium text-gray-800">{client.customer_name}</p>
+                          <p className="text-xs text-gray-500">{client.email}</p>
                         </div>
                       </td>
+                      <td className="py-3 px-4 text-gray-600 text-sm">{client.phone}</td>
                       <td className="py-3 px-4">
                         <div>
                           <p className="text-gray-800">{client.events}</p>
-                          <div className="flex items-center gap-2 mt-1 text-xs text-gray-500">
-                            <Calendar className="w-3 h-3" />
-                            {client.event_date}
-                            <MapPin className="w-3 h-3 ml-2" />
-                            {client.location}
-                          </div>
+                          <p className="text-xs text-gray-500">{client.event_date}</p>
                         </div>
                       </td>
+                      <td className="py-3 px-4 text-gray-600 text-sm">{client.location}</td>
                       <td className="py-3 px-4 text-right font-medium text-gray-800">
                         {formatCurrency(client.quoted_amount)}
                       </td>
@@ -406,6 +394,7 @@ const Dashboard = () => {
                       <td className="py-3 px-4">{getStatusBadge(client.status)}</td>
                     </tr>
                   ))
+                }
                 )}
               </tbody>
             </table>
