@@ -215,7 +215,7 @@ const Dashboard = () => {
         </div>
 
         {/* Stats cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
           <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center">
@@ -246,6 +246,21 @@ const Dashboard = () => {
 
           <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
             <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-lg bg-purple-50 flex items-center justify-center">
+                <IndianRupee className="w-5 h-5 text-purple-600" />
+              </div>
+              <div>
+                <p className="text-sm text-gray-500">Gross Revenue</p>
+                <p className="text-2xl font-semibold text-gray-800">
+                  {formatCurrency(summary?.gross_revenue || 0)}
+                </p>
+                <p className="text-xs text-gray-400">incl. GST</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
+            <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-lg bg-green-50 flex items-center justify-center">
                 <IndianRupee className="w-5 h-5 text-green-600" />
               </div>
@@ -254,6 +269,7 @@ const Dashboard = () => {
                 <p className="text-2xl font-semibold text-gray-800">
                   {formatCurrency(summary?.net_revenue || 0)}
                 </p>
+                <p className="text-xs text-gray-400">excl. GST</p>
               </div>
             </div>
           </div>
