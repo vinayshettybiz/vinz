@@ -801,25 +801,37 @@ async def get_reports_summary(current_user: dict = Depends(get_current_user)):
         query["sales_agent_id"] = current_user["id"]
     
     clients = await db.clients.find(query, {"_id": 0}).to_list(1000)
+    client_ids = [c["id"] for c in clients]
     
     total_collection = 0
-    total_gst_collected = 0
     total_outstanding = 0
     
     for c in clients:
         totals = await calculate_client_totals(c["id"], c["quoted_amount"], c["gst_applicable_amount"])
         total_collection += totals["total_payments"]
-        total_gst_collected += c["gst_applicable_amount"] * GST_RATE
         total_outstanding += totals["balance_amount"]
     
-    addons = await db.addons.find({}, {"_id": 0}).to_list(1000)
-    if current_user["role"] == "sales_agent":
-        client_ids = [c["id"] for c in clients]
-        addons = [a for a in addons if a["client_id"] in client_ids]
-    addon_gst = sum(a.get("gst_amount", 0) for a in addons)
-    total_gst_collected += addon_gst
+    # Calculate GST portion from actual payments received
+    # GST is collected proportionally from each payment
+    # Net Revenue = Total Collection - GST portion of collection
+    total_gst_liability = 0
+    total_project_value = 0
     
-    net_revenue = total_collection - total_gst_collected
+    for c in clients:
+        if c["status"] in ["Awaiting Advance", "Closed"]:
+            # Only count GST from confirmed deals
+            total_gst_liability += c.get("gst_amount", 0)
+            total_project_value += c.get("total_project_value", 0)
+    
+    # GST collected is proportional to payments received
+    # If 50% of project value is collected, 50% of GST is collected
+    if total_project_value > 0:
+        collection_ratio = total_collection / total_project_value
+        gst_collected = total_gst_liability * collection_ratio
+    else:
+        gst_collected = 0
+    
+    net_revenue = total_collection - gst_collected
     
     # Count by status
     status_counts = {s: 0 for s in VALID_STATUSES}
