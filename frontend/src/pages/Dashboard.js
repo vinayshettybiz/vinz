@@ -394,7 +394,6 @@ const Dashboard = () => {
                       <td className="py-3 px-4">{getStatusBadge(client.status)}</td>
                     </tr>
                   ))
-                }
                 )}
               </tbody>
             </table>
