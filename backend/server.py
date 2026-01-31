@@ -1471,70 +1471,88 @@ async def get_lead_source_report(admin: dict = Depends(require_admin)):
 
 @api_router.get("/reports/commission-summary")
 async def get_commission_summary(admin: dict = Depends(require_admin)):
-    """Enhanced commission summary with per-client breakdown"""
+    """
+    Commission summary - Commission is calculated on NET value (excluding GST)
+    Commission is only earned when FULL PAYMENT is received (balance = 0)
+    """
     users = await db.users.find({"role": "sales_agent"}, {"_id": 0, "password": 0}).to_list(1000)
     clients = await db.clients.find({"status": "Closed"}, {"_id": 0}).to_list(1000)
     
-    total_commission_liability = 0
+    total_commission_payable = 0
     agent_commissions = []
     
     for user in users:
-        if user.get("commission_type") != "percentage" or not user.get("commission_percentage"):
-            agent_commissions.append({
-                "agent_id": user["id"],
-                "agent_name": user["name"],
-                "commission_type": user.get("commission_type", "none"),
-                "commission_percentage": None,
-                "total_received": 0,
-                "net_received": 0,
-                "commission_earned": 0,
-                "client_commissions": []
-            })
-            continue
-        
         agent_clients = [c for c in clients if c.get("sales_agent_id") == user["id"]]
         
+        # Calculate totals for this agent
+        total_net_value = 0
         total_received = 0
-        total_gst = 0
-        client_commissions = []
+        commission_earned = 0
+        fully_paid_clients = []
+        pending_clients = []
         
         for c in agent_clients:
+            # Get payments for this client
             payments = await db.payments.find({"client_id": c["id"]}, {"_id": 0}).to_list(1000)
             client_received = sum(p.get("amount_received", 0) for p in payments)
-            client_gst = c.get("gst_applicable_amount", 0) * GST_RATE
-            client_net = client_received - client_gst
-            client_commission = client_net * (user["commission_percentage"] / 100)
             
-            total_received += client_received
-            total_gst += client_gst
+            # Calculate net value (total project value - GST)
+            total_project_value = c.get("total_project_value", 0)
+            gst_amount = c.get("gst_amount", 0)
+            net_value = total_project_value - gst_amount
             
-            client_commissions.append({
+            # Check if fully paid (balance = 0)
+            balance = c.get("balance_amount", total_project_value - client_received)
+            is_fully_paid = balance <= 0
+            
+            client_data = {
                 "client_id": c["id"],
                 "client_name": c["customer_name"],
-                "total_received": round(client_received, 2),
-                "gst_deducted": round(client_gst, 2),
-                "net_amount": round(client_net, 2),
-                "commission": round(client_commission, 2)
-            })
+                "event_date": c.get("event_date", ""),
+                "total_project_value": round(total_project_value, 2),
+                "gst_amount": round(gst_amount, 2),
+                "net_value": round(net_value, 2),
+                "amount_received": round(client_received, 2),
+                "balance": round(balance, 2),
+                "is_fully_paid": is_fully_paid,
+                "commission": 0
+            }
+            
+            total_received += client_received
+            
+            # Commission only on fully paid clients
+            if is_fully_paid and user.get("commission_type") == "percentage" and user.get("commission_percentage"):
+                client_commission = net_value * (user["commission_percentage"] / 100)
+                client_data["commission"] = round(client_commission, 2)
+                commission_earned += client_commission
+                total_net_value += net_value
+                fully_paid_clients.append(client_data)
+            else:
+                pending_clients.append(client_data)
         
-        net_received = total_received - total_gst
-        commission = net_received * (user["commission_percentage"] / 100)
-        total_commission_liability += commission
+        total_commission_payable += commission_earned
         
         agent_commissions.append({
             "agent_id": user["id"],
             "agent_name": user["name"],
-            "commission_type": "percentage",
-            "commission_percentage": user["commission_percentage"],
+            "commission_type": user.get("commission_type", "none"),
+            "commission_percentage": user.get("commission_percentage"),
+            "total_clients": len(agent_clients),
+            "fully_paid_clients": len(fully_paid_clients),
+            "pending_clients": len(pending_clients),
             "total_received": round(total_received, 2),
-            "net_received": round(net_received, 2),
-            "commission_earned": round(commission, 2),
-            "client_commissions": client_commissions
+            "total_net_value": round(total_net_value, 2),
+            "commission_earned": round(commission_earned, 2),
+            "client_details": {
+                "fully_paid": fully_paid_clients,
+                "pending": pending_clients
+            }
         })
     
     return {
-        "total_commission_liability": round(total_commission_liability, 2),
-        "agent_commissions": agent_commissions
+        "total_commission_payable": round(total_commission_payable, 2),
+        "agent_commissions": agent_commissions,
+        "note": "Commission is calculated on Net Value (excl. GST) only for fully paid clients (balance = 0)"
     }
 
 @api_router.get("/reports/commission-monthly")
