@@ -786,48 +786,110 @@ const Reports = () => {
                   <Percent className="w-5 h-5 text-purple-600" />
                   Commission Report
                 </CardTitle>
-                <CardDescription>Commission on Net Revenue (excluding GST)</CardDescription>
+                <CardDescription>Commission on Net Value (excl. GST) - Only for fully paid clients</CardDescription>
               </CardHeader>
               <CardContent>
                 {commissionSummary && (
                   <>
+                    {/* Important Note */}
+                    <div className="bg-amber-50 border border-amber-100 rounded-xl p-4 mb-6">
+                      <p className="text-sm text-amber-700">
+                        <strong>Commission Rules:</strong> Commission is calculated on <strong>Net Value</strong> (excluding GST) 
+                        and is only payable when the client has made <strong>full payment</strong> (balance = ₹0).
+                      </p>
+                    </div>
+
+                    {/* Total Commission Payable */}
                     <div className="p-4 bg-purple-50 rounded-xl border border-purple-100 mb-6">
                       <div className="flex items-center justify-between">
                         <div>
-                          <p className="text-sm text-purple-600 font-medium">Total Commission Liability</p>
-                          <p className="text-3xl font-bold text-purple-700">{formatFullCurrency(commissionSummary.total_commission_liability)}</p>
+                          <p className="text-sm text-purple-600 font-medium">Total Commission Payable</p>
+                          <p className="text-3xl font-bold text-purple-700">{formatFullCurrency(commissionSummary.total_commission_payable)}</p>
                         </div>
                         <Percent className="w-10 h-10 text-purple-300" />
                       </div>
                     </div>
+
+                    {/* Agent-wise Commission Table */}
                     <div className="overflow-x-auto">
                       <table className="w-full text-sm">
                         <thead>
                           <tr className="border-b border-gray-100">
                             <th className="text-left py-3 px-4 font-medium text-gray-500">Agent</th>
-                            <th className="text-center py-3 px-4 font-medium text-gray-500">Type</th>
                             <th className="text-center py-3 px-4 font-medium text-gray-500">Rate</th>
-                            <th className="text-right py-3 px-4 font-medium text-gray-500">Received</th>
-                            <th className="text-right py-3 px-4 font-medium text-gray-500">Net</th>
+                            <th className="text-center py-3 px-4 font-medium text-gray-500">Total Clients</th>
+                            <th className="text-center py-3 px-4 font-medium text-gray-500">Fully Paid</th>
+                            <th className="text-center py-3 px-4 font-medium text-gray-500">Pending</th>
+                            <th className="text-right py-3 px-4 font-medium text-gray-500">Net Value (Paid)</th>
                             <th className="text-right py-3 px-4 font-medium text-gray-500">Commission</th>
                           </tr>
                         </thead>
                         <tbody>
                           {commissionSummary.agent_commissions?.map((agent) => (
-                            <tr key={agent.agent_id} className="border-b border-gray-50">
+                            <tr key={agent.agent_id} className="border-b border-gray-50 hover:bg-gray-50/50">
                               <td className="py-3 px-4 font-medium text-gray-800">{agent.agent_name}</td>
                               <td className="py-3 px-4 text-center">
-                                <Badge variant="outline" className={agent.commission_type === "percentage" ? "bg-green-50 text-green-700" : "bg-gray-100 text-gray-600"}>{agent.commission_type === "percentage" ? "%" : "None"}</Badge>
+                                {agent.commission_type === "percentage" ? (
+                                  <Badge variant="outline" className="bg-green-50 text-green-700">{agent.commission_percentage}%</Badge>
+                                ) : (
+                                  <Badge variant="outline" className="bg-gray-100 text-gray-600">None</Badge>
+                                )}
                               </td>
-                              <td className="py-3 px-4 text-center text-gray-600">{agent.commission_percentage ? `${agent.commission_percentage}%` : "-"}</td>
-                              <td className="py-3 px-4 text-right text-gray-600">{formatFullCurrency(agent.total_received)}</td>
-                              <td className="py-3 px-4 text-right text-gray-600">{formatFullCurrency(agent.net_received)}</td>
-                              <td className="py-3 px-4 text-right font-semibold text-purple-600">{formatFullCurrency(agent.commission_earned)}</td>
+                              <td className="py-3 px-4 text-center text-gray-600">{agent.total_clients}</td>
+                              <td className="py-3 px-4 text-center">
+                                <span className="text-green-600 font-medium">{agent.fully_paid_clients}</span>
+                              </td>
+                              <td className="py-3 px-4 text-center">
+                                <span className="text-amber-600 font-medium">{agent.pending_clients}</span>
+                              </td>
+                              <td className="py-3 px-4 text-right text-gray-600">{formatFullCurrency(agent.total_net_value)}</td>
+                              <td className="py-3 px-4 text-right font-bold text-purple-600">{formatFullCurrency(agent.commission_earned)}</td>
                             </tr>
                           ))}
                         </tbody>
                       </table>
                     </div>
+
+                    {/* Detailed Client Breakdown */}
+                    {commissionSummary.agent_commissions?.some(a => a.client_details?.fully_paid?.length > 0) && (
+                      <div className="mt-8">
+                        <h4 className="font-semibold text-gray-700 mb-4">Fully Paid Clients - Commission Details</h4>
+                        {commissionSummary.agent_commissions?.map((agent) => (
+                          agent.client_details?.fully_paid?.length > 0 && (
+                            <div key={agent.agent_id} className="mb-6">
+                              <h5 className="text-sm font-medium text-gray-600 mb-2 flex items-center gap-2">
+                                {agent.agent_name} 
+                                {agent.commission_percentage && <Badge variant="outline" className="bg-green-50 text-green-700 text-xs">{agent.commission_percentage}%</Badge>}
+                              </h5>
+                              <div className="overflow-x-auto border border-gray-100 rounded-lg">
+                                <table className="w-full text-sm">
+                                  <thead>
+                                    <tr className="bg-gray-50 border-b border-gray-100">
+                                      <th className="text-left py-2 px-3 font-medium text-gray-500">Client</th>
+                                      <th className="text-right py-2 px-3 font-medium text-gray-500">Project Value</th>
+                                      <th className="text-right py-2 px-3 font-medium text-gray-500">GST</th>
+                                      <th className="text-right py-2 px-3 font-medium text-gray-500">Net Value</th>
+                                      <th className="text-right py-2 px-3 font-medium text-gray-500">Commission</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    {agent.client_details.fully_paid.map((client, idx) => (
+                                      <tr key={idx} className="border-b border-gray-50">
+                                        <td className="py-2 px-3 text-gray-800">{client.client_name}</td>
+                                        <td className="py-2 px-3 text-right text-gray-600">{formatFullCurrency(client.total_project_value)}</td>
+                                        <td className="py-2 px-3 text-right text-amber-600">{formatFullCurrency(client.gst_amount)}</td>
+                                        <td className="py-2 px-3 text-right text-gray-800">{formatFullCurrency(client.net_value)}</td>
+                                        <td className="py-2 px-3 text-right font-semibold text-purple-600">{formatFullCurrency(client.commission)}</td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
+                            </div>
+                          )
+                        ))}
+                      </div>
+                    )}
                   </>
                 )}
               </CardContent>
