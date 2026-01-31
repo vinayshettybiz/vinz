@@ -139,13 +139,6 @@ const Login = () => {
               )}
             </Button>
           </form>
-
-          {/* Demo credentials hint */}
-          <div className="mt-8 p-4 bg-gray-50 rounded-xl border border-gray-100">
-            <p className="text-xs text-gray-500 text-center">
-              Demo Admin: username <strong>admin</strong> / password <strong>admin123</strong>
-            </p>
-          </div>
         </div>
       </div>
     </div>
