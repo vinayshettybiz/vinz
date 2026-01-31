@@ -555,6 +555,9 @@ const Dashboard = () => {
                   <th className="text-right py-3 px-4 font-medium text-gray-500 uppercase text-xs">GST (18%)</th>
                 )}
                 {(activeTab === "closed" || activeTab === "awaiting" || activeTab === "all") && (
+                  <th className="text-right py-3 px-4 font-medium text-gray-500 uppercase text-xs">Received</th>
+                )}
+                {(activeTab === "closed" || activeTab === "awaiting" || activeTab === "all") && (
                   <th className="text-right py-3 px-4 font-medium text-gray-500 uppercase text-xs">Balance</th>
                 )}
                 <th className="text-left py-3 px-4 font-medium text-gray-500 uppercase text-xs">Source</th>
@@ -565,8 +568,8 @@ const Dashboard = () => {
             <tbody>
               {filteredClients.length === 0 ? (
                 <tr>
-                  <td colSpan={activeTab === "potential" || activeTab === "lost" ? 8 : 10} className="text-center py-12 text-gray-500">
-                    No clients found. Click "Add Client" to create your first lead.
+                  <td colSpan={activeTab === "potential" || activeTab === "lost" ? 8 : 11} className="text-center py-12 text-gray-500">
+                    No clients found. Click &quot;Add Client&quot; to create your first lead.
                   </td>
                 </tr>
               ) : (
@@ -598,6 +601,11 @@ const Dashboard = () => {
                     {(activeTab === "closed" || activeTab === "awaiting" || activeTab === "all") && (
                       <td className="py-3 px-4 text-right text-gray-600">
                         {client.status === "Potential" || client.status === "Lost" ? "-" : formatCurrency(client.gst_amount)}
+                      </td>
+                    )}
+                    {(activeTab === "closed" || activeTab === "awaiting" || activeTab === "all") && (
+                      <td className="py-3 px-4 text-right font-semibold text-green-600">
+                        {client.status === "Potential" || client.status === "Lost" ? "-" : formatCurrency(client.total_payments)}
                       </td>
                     )}
                     {(activeTab === "closed" || activeTab === "awaiting" || activeTab === "all") && (
