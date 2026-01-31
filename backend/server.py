@@ -804,12 +804,14 @@ async def get_reports_summary(current_user: dict = Depends(get_current_user)):
     client_ids = [c["id"] for c in clients]
     
     total_collection = 0
-    total_outstanding = 0
+    total_outstanding = 0  # Only from Closed clients
     
     for c in clients:
         totals = await calculate_client_totals(c["id"], c["quoted_amount"], c["gst_applicable_amount"])
         total_collection += totals["total_payments"]
-        total_outstanding += totals["balance_amount"]
+        # Only count outstanding from Closed clients
+        if c["status"] == "Closed":
+            total_outstanding += totals["balance_amount"]
     
     # Calculate GST portion from actual payments received
     # GST is collected proportionally from each payment
