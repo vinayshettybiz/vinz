@@ -841,7 +841,7 @@ async def get_reports_summary(current_user: dict = Depends(get_current_user)):
     
     return {
         "total_collection": round(total_collection, 2),
-        "gst_collected": round(total_gst_collected, 2),
+        "gst_collected": round(gst_collected, 2),
         "net_revenue": round(max(0, net_revenue), 2),
         "outstanding_balance": round(total_outstanding, 2),
         "total_clients": len(clients),
