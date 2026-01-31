@@ -848,12 +848,27 @@ async def get_reports_summary(current_user: dict = Depends(get_current_user)):
         if c["status"] == "Closed"
     )
     
+    # Calculate total commission payable (only for fully paid clients)
+    total_commission_payable = 0
+    if current_user["role"] == "admin":
+        users = await db.users.find({"role": "sales_agent", "commission_type": "percentage"}, {"_id": 0}).to_list(1000)
+        for user in users:
+            if not user.get("commission_percentage"):
+                continue
+            agent_clients = [c for c in clients if c.get("sales_agent_id") == user["id"] and c["status"] == "Closed"]
+            for c in agent_clients:
+                # Check if fully paid
+                if c.get("balance_amount", 1) <= 0:
+                    net_value = c.get("total_project_value", 0) - c.get("gst_amount", 0)
+                    total_commission_payable += net_value * (user["commission_percentage"] / 100)
+    
     return {
         "total_collection": round(total_collection, 2),
         "gst_collected": round(gst_collected, 2),
         "net_revenue": round(max(0, net_revenue), 2),
         "gross_revenue": round(gross_revenue, 2),
         "outstanding_balance": round(total_outstanding, 2),
+        "total_commission_payable": round(total_commission_payable, 2),
         "total_clients": len(clients),
         "potential_clients": status_counts.get("Potential", 0),
         "awaiting_advance_clients": status_counts.get("Awaiting Advance", 0),
