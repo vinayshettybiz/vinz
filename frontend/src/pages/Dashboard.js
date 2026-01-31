@@ -301,6 +301,21 @@ const Dashboard = () => {
               </div>
             </div>
           </div>
+
+          <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-lg bg-orange-50 flex items-center justify-center">
+                <Percent className="w-5 h-5 text-orange-600" />
+              </div>
+              <div>
+                <p className="text-sm text-gray-500">Commission Payable</p>
+                <p className="text-2xl font-semibold text-gray-800">
+                  {formatCurrency(summary?.total_commission_payable || 0)}
+                </p>
+                <p className="text-xs text-gray-400">fully paid only</p>
+              </div>
+            </div>
+          </div>
         </div>
 
         {/* All Clients Table (View Only) */}
