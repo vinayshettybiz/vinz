@@ -244,6 +244,62 @@ class CRMImport(BaseModel):
     sales_agent: str
     status: str = "Potential"
 
+# ==================== PRODUCTION HANDOFF MODELS ====================
+
+class ServiceOffered(BaseModel):
+    service_id: str
+    subfield_value: Optional[str] = None
+
+class ServicesOfferedCreate(BaseModel):
+    client_id: str
+    services: List[ServiceOffered]
+
+class ServicesOfferedResponse(BaseModel):
+    id: str
+    client_id: str
+    services: List[dict]
+    is_locked: bool
+    locked_at: Optional[datetime] = None
+    locked_by: Optional[str] = None
+    created_at: datetime
+    updated_at: datetime
+
+class EventCreate(BaseModel):
+    client_id: str
+    event_date: str
+    event_type: str
+    special_requirements: Optional[str] = None
+
+class EventResponse(BaseModel):
+    id: str
+    client_id: str
+    event_date: str
+    event_type: str
+    special_requirements: Optional[str] = None
+    created_at: datetime
+
+class EventAllocationCreate(BaseModel):
+    client_id: str
+    event_id: str
+    service_id: str
+    quantity: int
+
+class EventAllocationResponse(BaseModel):
+    id: str
+    client_id: str
+    event_id: str
+    service_id: str
+    quantity: int
+    created_at: datetime
+
+class ProductionHandoffResponse(BaseModel):
+    client_id: str
+    services_offered: Optional[dict] = None
+    events: List[dict] = []
+    allocations: List[dict] = []
+    is_locked: bool = False
+    can_be_locked: bool = False
+
 # ==================== AUTH HELPERS ====================
 
 def create_access_token(data: dict):
