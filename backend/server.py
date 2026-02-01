@@ -1733,6 +1733,349 @@ async def get_payment_stages():
     """Get valid payment stages"""
     return {"stages": PAYMENT_STAGES}
 
+@api_router.get("/reference/services-offered")
+async def get_services_offered_list():
+    """Get master list of services that can be offered"""
+    return {"services": SERVICES_OFFERED_LIST}
+
+@api_router.get("/reference/event-types")
+async def get_event_types():
+    """Get list of event types"""
+    return {"event_types": EVENT_TYPES}
+
+@api_router.get("/reference/event-services")
+async def get_event_services():
+    """Get list of services that can be allocated to events"""
+    return {"services": EVENT_SERVICES}
+
+# ==================== PRODUCTION HANDOFF ENDPOINTS ====================
+
+@api_router.get("/clients/{client_id}/production-handoff")
+async def get_production_handoff(client_id: str, current_user: dict = Depends(get_current_user)):
+    """Get complete production handoff data for a client"""
+    client = await db.clients.find_one({"id": client_id}, {"_id": 0})
+    if not client:
+        raise HTTPException(status_code=404, detail="Client not found")
+    
+    # Check access
+    if current_user["role"] == "sales_agent" and client.get("sales_agent_id") != current_user["id"]:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    # Only available for Closed clients
+    if client["status"] != "Closed":
+        return {
+            "client_id": client_id,
+            "status": client["status"],
+            "message": "Production handoff is only available for Closed clients",
+            "services_offered": None,
+            "events": [],
+            "allocations": [],
+            "is_locked": False,
+            "can_be_locked": False
+        }
+    
+    # Get services offered
+    services_doc = await db.services_offered.find_one({"client_id": client_id}, {"_id": 0})
+    
+    # Get events
+    events = await db.client_events.find({"client_id": client_id}, {"_id": 0}).to_list(100)
+    
+    # Get allocations
+    allocations = await db.event_allocations.find({"client_id": client_id}, {"_id": 0}).to_list(1000)
+    
+    # Check if can be locked (has services and at least one event with allocations)
+    has_services = services_doc and len(services_doc.get("services", [])) > 0
+    has_events = len(events) > 0
+    has_allocations = len(allocations) > 0
+    can_be_locked = has_services and has_events and has_allocations
+    
+    is_locked = services_doc.get("is_locked", False) if services_doc else False
+    
+    return {
+        "client_id": client_id,
+        "status": client["status"],
+        "services_offered": services_doc,
+        "events": events,
+        "allocations": allocations,
+        "is_locked": is_locked,
+        "can_be_locked": can_be_locked
+    }
+
+@api_router.post("/clients/{client_id}/services-offered")
+async def save_services_offered(client_id: str, data: ServicesOfferedCreate, current_user: dict = Depends(get_current_user)):
+    """Save services offered for a client"""
+    client = await db.clients.find_one({"id": client_id}, {"_id": 0})
+    if not client:
+        raise HTTPException(status_code=404, detail="Client not found")
+    
+    # Check access
+    if current_user["role"] == "sales_agent" and client.get("sales_agent_id") != current_user["id"]:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    if client["status"] != "Closed":
+        raise HTTPException(status_code=400, detail="Services can only be added for Closed clients")
+    
+    # Check if already locked
+    existing = await db.services_offered.find_one({"client_id": client_id}, {"_id": 0})
+    if existing and existing.get("is_locked"):
+        raise HTTPException(status_code=400, detail="Services are locked and cannot be modified")
+    
+    # Validate services
+    valid_service_ids = [s["id"] for s in SERVICES_OFFERED_LIST]
+    for service in data.services:
+        if service.service_id not in valid_service_ids:
+            raise HTTPException(status_code=400, detail=f"Invalid service: {service.service_id}")
+    
+    now = datetime.now(timezone.utc).isoformat()
+    
+    # Prepare services data
+    services_list = []
+    for service in data.services:
+        service_info = next((s for s in SERVICES_OFFERED_LIST if s["id"] == service.service_id), None)
+        services_list.append({
+            "service_id": service.service_id,
+            "service_name": service_info["name"] if service_info else service.service_id,
+            "subfield_value": service.subfield_value
+        })
+    
+    if existing:
+        # Update existing
+        await db.services_offered.update_one(
+            {"client_id": client_id},
+            {"$set": {
+                "services": services_list,
+                "updated_at": now
+            }}
+        )
+    else:
+        # Create new
+        doc = {
+            "id": str(uuid.uuid4()),
+            "client_id": client_id,
+            "services": services_list,
+            "is_locked": False,
+            "locked_at": None,
+            "locked_by": None,
+            "created_at": now,
+            "updated_at": now
+        }
+        await db.services_offered.insert_one(doc)
+    
+    updated = await db.services_offered.find_one({"client_id": client_id}, {"_id": 0})
+    return updated
+
+@api_router.post("/clients/{client_id}/events")
+async def create_client_event(client_id: str, data: EventCreate, current_user: dict = Depends(get_current_user)):
+    """Create a new event for a client"""
+    client = await db.clients.find_one({"id": client_id}, {"_id": 0})
+    if not client:
+        raise HTTPException(status_code=404, detail="Client not found")
+    
+    # Check access
+    if current_user["role"] == "sales_agent" and client.get("sales_agent_id") != current_user["id"]:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    if client["status"] != "Closed":
+        raise HTTPException(status_code=400, detail="Events can only be added for Closed clients")
+    
+    # Check if locked
+    services_doc = await db.services_offered.find_one({"client_id": client_id}, {"_id": 0})
+    if services_doc and services_doc.get("is_locked"):
+        raise HTTPException(status_code=400, detail="Production handoff is locked. Cannot add events.")
+    
+    # Validate event type
+    if data.event_type not in EVENT_TYPES:
+        raise HTTPException(status_code=400, detail=f"Invalid event type: {data.event_type}")
+    
+    now = datetime.now(timezone.utc).isoformat()
+    event_id = str(uuid.uuid4())
+    
+    event_doc = {
+        "id": event_id,
+        "client_id": client_id,
+        "event_date": data.event_date,
+        "event_type": data.event_type,
+        "special_requirements": data.special_requirements,
+        "created_at": now
+    }
+    
+    await db.client_events.insert_one(event_doc)
+    
+    return {**event_doc, "_id": None}
+
+@api_router.get("/clients/{client_id}/events")
+async def get_client_events(client_id: str, current_user: dict = Depends(get_current_user)):
+    """Get all events for a client"""
+    client = await db.clients.find_one({"id": client_id}, {"_id": 0})
+    if not client:
+        raise HTTPException(status_code=404, detail="Client not found")
+    
+    # Check access
+    if current_user["role"] == "sales_agent" and client.get("sales_agent_id") != current_user["id"]:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    events = await db.client_events.find({"client_id": client_id}, {"_id": 0}).to_list(100)
+    return events
+
+@api_router.delete("/clients/{client_id}/events/{event_id}")
+async def delete_client_event(client_id: str, event_id: str, current_user: dict = Depends(get_current_user)):
+    """Delete an event and its allocations"""
+    client = await db.clients.find_one({"id": client_id}, {"_id": 0})
+    if not client:
+        raise HTTPException(status_code=404, detail="Client not found")
+    
+    # Check access
+    if current_user["role"] == "sales_agent" and client.get("sales_agent_id") != current_user["id"]:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    # Check if locked
+    services_doc = await db.services_offered.find_one({"client_id": client_id}, {"_id": 0})
+    if services_doc and services_doc.get("is_locked"):
+        raise HTTPException(status_code=400, detail="Production handoff is locked. Cannot delete events.")
+    
+    # Delete allocations for this event
+    await db.event_allocations.delete_many({"event_id": event_id})
+    
+    # Delete the event
+    result = await db.client_events.delete_one({"id": event_id, "client_id": client_id})
+    
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Event not found")
+    
+    return {"message": "Event deleted successfully"}
+
+@api_router.post("/clients/{client_id}/event-allocations")
+async def save_event_allocations(client_id: str, allocations: List[EventAllocationCreate], current_user: dict = Depends(get_current_user)):
+    """Save event-wise service allocations (replaces all existing allocations for the client)"""
+    client = await db.clients.find_one({"id": client_id}, {"_id": 0})
+    if not client:
+        raise HTTPException(status_code=404, detail="Client not found")
+    
+    # Check access
+    if current_user["role"] == "sales_agent" and client.get("sales_agent_id") != current_user["id"]:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    if client["status"] != "Closed":
+        raise HTTPException(status_code=400, detail="Allocations can only be added for Closed clients")
+    
+    # Check if locked
+    services_doc = await db.services_offered.find_one({"client_id": client_id}, {"_id": 0})
+    if services_doc and services_doc.get("is_locked"):
+        raise HTTPException(status_code=400, detail="Production handoff is locked. Cannot modify allocations.")
+    
+    # Validate that allocated services are in services offered
+    offered_service_ids = [s["service_id"] for s in (services_doc.get("services", []) if services_doc else [])]
+    valid_event_service_ids = [s["id"] for s in EVENT_SERVICES]
+    
+    for alloc in allocations:
+        if alloc.service_id not in valid_event_service_ids:
+            raise HTTPException(status_code=400, detail=f"Invalid service for allocation: {alloc.service_id}")
+        
+        # Check if service is in offered services (mapping to equivalent)
+        service_offered = alloc.service_id in offered_service_ids
+        if not service_offered:
+            raise HTTPException(
+                status_code=400, 
+                detail=f"Cannot allocate '{alloc.service_id}' - not in Services Offered. Add it to Services Offered first."
+            )
+    
+    now = datetime.now(timezone.utc).isoformat()
+    
+    # Delete existing allocations and insert new ones
+    await db.event_allocations.delete_many({"client_id": client_id})
+    
+    if allocations:
+        docs = []
+        for alloc in allocations:
+            docs.append({
+                "id": str(uuid.uuid4()),
+                "client_id": client_id,
+                "event_id": alloc.event_id,
+                "service_id": alloc.service_id,
+                "quantity": alloc.quantity,
+                "created_at": now
+            })
+        await db.event_allocations.insert_many(docs)
+    
+    # Return updated allocations
+    updated = await db.event_allocations.find({"client_id": client_id}, {"_id": 0}).to_list(1000)
+    return updated
+
+@api_router.post("/clients/{client_id}/production-handoff/lock")
+async def lock_production_handoff(client_id: str, current_user: dict = Depends(get_current_user)):
+    """Lock the production handoff (after advance payment)"""
+    client = await db.clients.find_one({"id": client_id}, {"_id": 0})
+    if not client:
+        raise HTTPException(status_code=404, detail="Client not found")
+    
+    # Check access
+    if current_user["role"] == "sales_agent" and client.get("sales_agent_id") != current_user["id"]:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    if client["status"] != "Closed":
+        raise HTTPException(status_code=400, detail="Can only lock for Closed clients")
+    
+    # Check if has services, events, and allocations
+    services_doc = await db.services_offered.find_one({"client_id": client_id}, {"_id": 0})
+    if not services_doc or len(services_doc.get("services", [])) == 0:
+        raise HTTPException(status_code=400, detail="Cannot lock: No services offered defined")
+    
+    events = await db.client_events.find({"client_id": client_id}, {"_id": 0}).to_list(100)
+    if len(events) == 0:
+        raise HTTPException(status_code=400, detail="Cannot lock: No events defined")
+    
+    allocations = await db.event_allocations.find({"client_id": client_id}, {"_id": 0}).to_list(1000)
+    if len(allocations) == 0:
+        raise HTTPException(status_code=400, detail="Cannot lock: No service allocations defined")
+    
+    now = datetime.now(timezone.utc).isoformat()
+    
+    await db.services_offered.update_one(
+        {"client_id": client_id},
+        {"$set": {
+            "is_locked": True,
+            "locked_at": now,
+            "locked_by": current_user["id"]
+        }}
+    )
+    
+    return {"message": "Production handoff locked successfully", "locked_at": now}
+
+@api_router.post("/clients/{client_id}/production-handoff/unlock")
+async def unlock_production_handoff(client_id: str, current_user: dict = Depends(require_admin)):
+    """Unlock the production handoff (Admin only)"""
+    client = await db.clients.find_one({"id": client_id}, {"_id": 0})
+    if not client:
+        raise HTTPException(status_code=404, detail="Client not found")
+    
+    services_doc = await db.services_offered.find_one({"client_id": client_id}, {"_id": 0})
+    if not services_doc:
+        raise HTTPException(status_code=404, detail="No production handoff data found")
+    
+    now = datetime.now(timezone.utc).isoformat()
+    
+    # Log the unlock action
+    await db.audit_logs.insert_one({
+        "id": str(uuid.uuid4()),
+        "action": "production_handoff_unlock",
+        "client_id": client_id,
+        "admin_id": current_user["id"],
+        "admin_name": current_user["name"],
+        "timestamp": now
+    })
+    
+    await db.services_offered.update_one(
+        {"client_id": client_id},
+        {"$set": {
+            "is_locked": False,
+            "locked_at": None,
+            "locked_by": None,
+            "updated_at": now
+        }}
+    )
+    
+    return {"message": "Production handoff unlocked successfully", "unlocked_at": now}
+
 # ==================== CRM INTEGRATION ====================
 
 @api_router.post("/clients/import")
