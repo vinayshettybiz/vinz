@@ -53,6 +53,54 @@ PAYMENT_STAGES = ["Advance", "2nd Payment", "Final Payment"]
 
 GST_RATE = 0.18
 
+# ==================== PRODUCTION HANDOFF CONSTANTS ====================
+
+# Services Offered Master List
+SERVICES_OFFERED_LIST = [
+    {"id": "candid_photography", "name": "Candid Photography", "has_subfield": True, "subfield_label": "Number of photos promised", "subfield_type": "number"},
+    {"id": "candid_videography", "name": "Candid Videography (Film)", "has_subfield": True, "subfield_label": "Duration", "subfield_type": "select", "subfield_options": ["8-10 minutes", "10-12 minutes"]},
+    {"id": "traditional_photography", "name": "Traditional Photography", "has_subfield": False},
+    {"id": "traditional_videography", "name": "Traditional Videography", "has_subfield": False},
+    {"id": "reel_1", "name": "Reel - 1", "has_subfield": False},
+    {"id": "reel_2", "name": "Reel - 2", "has_subfield": False},
+    {"id": "trailer", "name": "Trailer", "has_subfield": False},
+    {"id": "albums", "name": "Albums", "has_subfield": True, "subfield_label": "Quantity and size", "subfield_type": "text"},
+    {"id": "drone", "name": "Drone", "has_subfield": False},
+    {"id": "led_wall", "name": "LED Wall", "has_subfield": True, "subfield_label": "Size (e.g., 8×10)", "subfield_type": "text"},
+    {"id": "spot_mixing", "name": "Spot Mixing", "has_subfield": False},
+    {"id": "spot_editing", "name": "Spot Editing", "has_subfield": False},
+    {"id": "facial_recognition", "name": "Facial Recognition", "has_subfield": False},
+    {"id": "live_streaming", "name": "Live Streaming", "has_subfield": False},
+]
+
+# Event Types
+EVENT_TYPES = [
+    "House Ritual",
+    "Haldi",
+    "Mehendi",
+    "Sangeeth",
+    "Cocktail",
+    "Engagement",
+    "Wedding",
+    "Reception",
+    "House Entry",
+    "Dinner Party",
+    "Pre-Wedding",
+    "House Warming",
+    "Baby Shower",
+]
+
+# Event-wise Services (for allocation matrix)
+EVENT_SERVICES = [
+    {"id": "candid_photography", "name": "Candid Photography"},
+    {"id": "candid_videography", "name": "Candid Videography"},
+    {"id": "traditional_photography", "name": "Traditional Photography"},
+    {"id": "traditional_videography", "name": "Traditional Videography"},
+    {"id": "drone", "name": "Drone"},
+    {"id": "led_wall", "name": "LED Wall"},
+    {"id": "live_streaming", "name": "Live Streaming"},
+]
+
 # ==================== MODELS ====================
 
 class UserBase(BaseModel):
