@@ -242,34 +242,6 @@ export default function ClientDetailPage() {
             </div>
           </div>
           
-          {/* Financial Info (if imported) */}
-          {isImported && (client.quoted_amount || client.balance_amount) && (
-            <div className="mt-4 pt-4 border-t border-border/50">
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-                <div>
-                  <p className="text-xs text-muted-foreground flex items-center gap-1">
-                    <IndianRupee className="w-3 h-3" /> Quoted Amount
-                  </p>
-                  <p className="font-medium">₹{(client.quoted_amount || 0).toLocaleString('en-IN')}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground">GST</p>
-                  <p className="font-medium">₹{(client.gst_amount || 0).toLocaleString('en-IN')}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground">Payments Received</p>
-                  <p className="font-medium text-emerald-400">₹{(client.total_payments || 0).toLocaleString('en-IN')}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground">Balance</p>
-                  <p className={cn("font-medium", client.balance_amount > 0 ? "text-amber-400" : "text-emerald-400")}>
-                    ₹{(client.balance_amount || 0).toLocaleString('en-IN')}
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
-
           <div className="mt-4 pt-4 border-t border-border/50">
             <p className="text-xs text-muted-foreground mb-2">Deliverables</p>
             <div className="flex flex-wrap gap-2">
