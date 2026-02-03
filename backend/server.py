@@ -81,6 +81,41 @@ class DeliverableStatus(BaseModel):
     reels: bool = False
     albums: bool = False
 
+# Models for imported client data from Sales Dashboard
+class ServiceOffered(BaseModel):
+    service_name: str
+    details: Optional[str] = None
+
+class EventItem(BaseModel):
+    event_type: str
+    event_date: Optional[str] = None
+    special_requirements: Optional[str] = None
+
+class AllocationItem(BaseModel):
+    event_type: str
+    service: str
+    quantity: int = 1
+
+class ClientImport(BaseModel):
+    """Schema for importing clients from Sales Dashboard"""
+    client_id: str
+    customer_name: str
+    email: str
+    phone: str
+    event_date: str
+    events: Optional[str] = None
+    location: Optional[str] = None
+    quoted_amount: Optional[float] = 0
+    gst_amount: Optional[float] = 0
+    total_payments: Optional[float] = 0
+    balance_amount: Optional[float] = 0
+    sales_agent_name: Optional[str] = None
+    status: Optional[str] = "Closed"
+    services_offered: Optional[List[ServiceOffered]] = []
+    events_list: Optional[List[EventItem]] = []
+    allocations: Optional[List[AllocationItem]] = []
+    synced_at: Optional[str] = None
+
 class ClientBase(BaseModel):
     name: str
     wedding_date: str
