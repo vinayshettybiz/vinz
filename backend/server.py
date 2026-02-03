@@ -105,10 +105,6 @@ class ClientImport(BaseModel):
     event_date: str
     events: Optional[str] = None
     location: Optional[str] = None
-    quoted_amount: Optional[float] = 0
-    gst_amount: Optional[float] = 0
-    total_payments: Optional[float] = 0
-    balance_amount: Optional[float] = 0
     sales_agent_name: Optional[str] = None
     status: Optional[str] = "Closed"
     services_offered: Optional[List[ServiceOffered]] = []
