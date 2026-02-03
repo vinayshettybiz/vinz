@@ -369,9 +369,128 @@ async def delete_user(user_id: str, user: dict = Depends(require_roles(["admin"]
 
 # ============== CLIENT ROUTES ==============
 
+# API Key verification for import endpoint
+async def verify_api_key(x_api_key: str = Header(..., alias="X-API-Key")):
+    if x_api_key != IMPORT_API_KEY:
+        raise HTTPException(status_code=401, detail="Invalid API key")
+    return True
+
+@api_router.post("/clients/import")
+async def import_client(client_data: ClientImport, _: bool = Depends(verify_api_key)):
+    """
+    Import client from Sales Dashboard.
+    Requires X-API-Key header for authentication.
+    """
+    # Check if client already exists (by client_id from sales system)
+    existing = await db.clients.find_one({"source_id": client_data.client_id})
+    
+    # Determine deliverables from services_offered
+    deliverables = {
+        "candid_photos": False,
+        "candid_film": False,
+        "reels": False,
+        "albums": False
+    }
+    for service in (client_data.services_offered or []):
+        service_lower = service.service_name.lower()
+        if "photo" in service_lower:
+            deliverables["candid_photos"] = True
+        if "video" in service_lower or "film" in service_lower or "cinemat" in service_lower:
+            deliverables["candid_film"] = True
+        if "reel" in service_lower:
+            deliverables["reels"] = True
+        if "album" in service_lower:
+            deliverables["albums"] = True
+    
+    # Build client document
+    client_doc = {
+        "id": existing["id"] if existing else str(uuid.uuid4()),
+        "source_id": client_data.client_id,  # ID from sales system
+        "name": client_data.customer_name,
+        "wedding_date": client_data.event_date,
+        "event_type": client_data.events or "Wedding",
+        "phone": client_data.phone,
+        "email": client_data.email,
+        "sales_person": client_data.sales_agent_name or "",
+        "package_type": f"₹{client_data.quoted_amount:,.0f}" if client_data.quoted_amount else "",
+        "deliverables": deliverables,
+        "notes": None,
+        "status": "shoot_completed",
+        # Additional fields from sales dashboard
+        "location": client_data.location,
+        "quoted_amount": client_data.quoted_amount,
+        "gst_amount": client_data.gst_amount,
+        "total_payments": client_data.total_payments,
+        "balance_amount": client_data.balance_amount,
+        "sales_status": client_data.status,
+        "services_offered": [s.model_dump() for s in (client_data.services_offered or [])],
+        "events_list": [e.model_dump() for e in (client_data.events_list or [])],
+        "allocations": [a.model_dump() for a in (client_data.allocations or [])],
+        "synced_at": client_data.synced_at or datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+    }
+    
+    if existing:
+        # Update existing client
+        await db.clients.update_one(
+            {"source_id": client_data.client_id},
+            {"$set": client_doc}
+        )
+        action = "updated"
+    else:
+        # Create new client
+        client_doc["created_at"] = datetime.now(timezone.utc).isoformat()
+        insert_doc = {**client_doc}
+        await db.clients.insert_one(insert_doc)
+        
+        # Auto-create HDD record
+        try:
+            wedding_dt = datetime.strptime(client_data.event_date, "%Y-%m-%d")
+            deletion_date = (wedding_dt + timedelta(days=180)).strftime("%Y-%m-%d")
+        except:
+            deletion_date = None
+        
+        hdd_record = {
+            "id": str(uuid.uuid4()),
+            "client_id": client_doc["id"],
+            "hdd_provided": False,
+            "hdd_returned": False,
+            "date_returned": None,
+            "storage_location": None,
+            "notes": None,
+            "data_deletion_date": deletion_date,
+            "data_purged": False,
+            "purge_confirmed_by": None,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        hdd_insert = {**hdd_record}
+        await db.hdd_records.insert_one(hdd_insert)
+        action = "created"
+    
+    return {
+        "success": True,
+        "action": action,
+        "client_id": client_doc["id"],
+        "message": f"Client '{client_data.customer_name}' {action} successfully"
+    }
+
+@api_router.get("/clients/import/config")
+async def get_import_config(user: dict = Depends(require_roles(["admin"]))):
+    """Get the API key and endpoint URL for configuring the Sales Dashboard integration."""
+    return {
+        "api_key": IMPORT_API_KEY,
+        "endpoint": "/api/clients/import",
+        "method": "POST",
+        "headers": {
+            "X-API-Key": IMPORT_API_KEY,
+            "Content-Type": "application/json"
+        }
+    }
+
 @api_router.get("/clients")
 async def get_clients(user: dict = Depends(get_current_user)):
     clients = await db.clients.find({}, {"_id": 0}).to_list(1000)
+    return clients
     return clients
 
 @api_router.get("/clients/{client_id}")
