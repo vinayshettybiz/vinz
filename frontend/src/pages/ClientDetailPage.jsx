@@ -42,7 +42,6 @@ import {
   AlertTriangle,
   MapPin,
   Calendar,
-  IndianRupee,
   Users,
   ClipboardList,
 } from 'lucide-react';
