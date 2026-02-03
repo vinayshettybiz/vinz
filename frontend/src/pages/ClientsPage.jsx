@@ -204,9 +204,10 @@ export default function ClientsPage() {
                   <TableRow>
                     <TableHead>Name</TableHead>
                     <TableHead>Wedding Date</TableHead>
-                    <TableHead>Event Type</TableHead>
+                    <TableHead>Location</TableHead>
                     <TableHead>Contact</TableHead>
                     <TableHead>Package</TableHead>
+                    <TableHead>Source</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
@@ -214,9 +215,14 @@ export default function ClientsPage() {
                 <TableBody>
                   {filteredClients.map((client) => (
                     <TableRow key={client.id} className="table-row-hover" data-testid={`client-row-${client.id}`}>
-                      <TableCell className="font-medium">{client.name}</TableCell>
+                      <TableCell className="font-medium">
+                        {client.name}
+                        {client.event_type && (
+                          <p className="text-xs text-muted-foreground">{client.event_type}</p>
+                        )}
+                      </TableCell>
                       <TableCell>{formatDate(client.wedding_date)}</TableCell>
-                      <TableCell>{client.event_type}</TableCell>
+                      <TableCell className="text-muted-foreground">{client.location || '-'}</TableCell>
                       <TableCell>
                         <div className="text-sm">
                           <p>{client.phone}</p>
@@ -224,6 +230,13 @@ export default function ClientsPage() {
                         </div>
                       </TableCell>
                       <TableCell>{client.package_type || '-'}</TableCell>
+                      <TableCell>
+                        {client.source_id ? (
+                          <Badge className="bg-blue-500/15 text-blue-400 border-blue-500/20 text-xs">Sales</Badge>
+                        ) : (
+                          <Badge variant="outline" className="text-xs">Manual</Badge>
+                        )}
+                      </TableCell>
                       <TableCell>{getStatusBadge(client.status)}</TableCell>
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-2">
@@ -235,7 +248,7 @@ export default function ClientsPage() {
                           >
                             <Eye className="w-4 h-4" />
                           </Button>
-                          {isManager() && (
+                          {isManager() && !client.source_id && (
                             <>
                               <Button
                                 variant="ghost"
