@@ -23,6 +23,14 @@ import {
   SelectValue,
 } from '../components/ui/select';
 import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '../components/ui/table';
+import {
   ArrowLeft,
   Camera,
   Video,
@@ -32,6 +40,11 @@ import {
   CheckCircle2,
   Clock,
   AlertTriangle,
+  MapPin,
+  Calendar,
+  IndianRupee,
+  Users,
+  ClipboardList,
 } from 'lucide-react';
 import { formatDate, statusLabels, daysRemaining, getSLAStatus, videoTypes, albumTypes, cn } from '../lib/utils';
 import { toast } from 'sonner';
@@ -180,6 +193,9 @@ export default function ClientDetailPage() {
   const videoEditors = editors.filter(e => e.role === 'video_editor');
   const albumDesigners = editors.filter(e => e.role === 'album_designer');
 
+  // Check if client was imported from sales dashboard
+  const isImported = !!client.source_id;
+
   return (
     <div className="space-y-6 animate-fade-in" data-testid="client-detail-page">
       {/* Header */}
@@ -191,11 +207,17 @@ export default function ClientDetailPage() {
           <h1 className="page-title">{client.name}</h1>
           <p className="text-muted-foreground">
             {client.event_type} • {formatDate(client.wedding_date)}
+            {client.location && <span> • {client.location}</span>}
           </p>
         </div>
         <Badge variant="outline" className="text-sm">
-          {statusLabels[client.status]}
+          {statusLabels[client.status] || client.status}
         </Badge>
+        {isImported && (
+          <Badge className="bg-blue-500/15 text-blue-400 border-blue-500/20">
+            Synced from Sales
+          </Badge>
+        )}
       </div>
 
       {/* Client Info Card */}
@@ -219,6 +241,35 @@ export default function ClientDetailPage() {
               <p className="font-medium">{client.package_type || '-'}</p>
             </div>
           </div>
+          
+          {/* Financial Info (if imported) */}
+          {isImported && (client.quoted_amount || client.balance_amount) && (
+            <div className="mt-4 pt-4 border-t border-border/50">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+                <div>
+                  <p className="text-xs text-muted-foreground flex items-center gap-1">
+                    <IndianRupee className="w-3 h-3" /> Quoted Amount
+                  </p>
+                  <p className="font-medium">₹{(client.quoted_amount || 0).toLocaleString('en-IN')}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">GST</p>
+                  <p className="font-medium">₹{(client.gst_amount || 0).toLocaleString('en-IN')}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Payments Received</p>
+                  <p className="font-medium text-emerald-400">₹{(client.total_payments || 0).toLocaleString('en-IN')}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Balance</p>
+                  <p className={cn("font-medium", client.balance_amount > 0 ? "text-amber-400" : "text-emerald-400")}>
+                    ₹{(client.balance_amount || 0).toLocaleString('en-IN')}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
           <div className="mt-4 pt-4 border-t border-border/50">
             <p className="text-xs text-muted-foreground mb-2">Deliverables</p>
             <div className="flex flex-wrap gap-2">
@@ -230,6 +281,103 @@ export default function ClientDetailPage() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Production Handoff Section (for imported clients) */}
+      {isImported && (client.services_offered?.length > 0 || client.events_list?.length > 0 || client.allocations?.length > 0) && (
+        <Card className="border-primary/20">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-lg flex items-center gap-2">
+              <ClipboardList className="w-5 h-5 text-primary" />
+              Production Handoff Details
+            </CardTitle>
+            <p className="text-xs text-muted-foreground">
+              Synced from Sales Dashboard • Last updated: {formatDate(client.synced_at)}
+            </p>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            {/* Services Offered */}
+            {client.services_offered?.length > 0 && (
+              <div>
+                <h4 className="text-sm font-medium mb-3 flex items-center gap-2">
+                  <Camera className="w-4 h-4" /> Services Offered
+                </h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {client.services_offered.map((service, idx) => (
+                    <div key={idx} className="p-3 rounded-lg bg-secondary/30 border border-border/50">
+                      <p className="font-medium text-sm">{service.service_name}</p>
+                      {service.details && (
+                        <p className="text-xs text-muted-foreground mt-1">{service.details}</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Events List */}
+            {client.events_list?.length > 0 && (
+              <div>
+                <h4 className="text-sm font-medium mb-3 flex items-center gap-2">
+                  <Calendar className="w-4 h-4" /> Events Schedule
+                </h4>
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Event</TableHead>
+                        <TableHead>Date</TableHead>
+                        <TableHead>Special Requirements</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {client.events_list.map((event, idx) => (
+                        <TableRow key={idx}>
+                          <TableCell className="font-medium">{event.event_type}</TableCell>
+                          <TableCell>{formatDate(event.event_date)}</TableCell>
+                          <TableCell className="text-muted-foreground text-sm">
+                            {event.special_requirements || '-'}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </div>
+            )}
+
+            {/* Crew Allocations */}
+            {client.allocations?.length > 0 && (
+              <div>
+                <h4 className="text-sm font-medium mb-3 flex items-center gap-2">
+                  <Users className="w-4 h-4" /> Crew Allocations
+                </h4>
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Event</TableHead>
+                        <TableHead>Service</TableHead>
+                        <TableHead>Quantity</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {client.allocations.map((alloc, idx) => (
+                        <TableRow key={idx}>
+                          <TableCell className="font-medium">{alloc.event_type}</TableCell>
+                          <TableCell>{alloc.service}</TableCell>
+                          <TableCell>
+                            <Badge variant="secondary">{alloc.quantity}</Badge>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Tabs */}
       <Tabs defaultValue="photo" className="space-y-4">
