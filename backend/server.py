@@ -760,18 +760,80 @@ async def create_video_task(task_data: VideoTaskCreate, user: dict = Depends(req
 
 @api_router.put("/video-tasks/{task_id}")
 async def update_video_task(task_id: str, updates: dict, user: dict = Depends(get_current_user)):
-    if user["role"] == "video_editor":
-        task = await db.video_tasks.find_one({"id": task_id})
-        if not task or task.get("assigned_editor_id") != user["id"]:
-            raise HTTPException(status_code=403, detail="Not authorized")
-        updates = {"status": updates.get("status")} if "status" in updates else {}
-    
-    updates.pop("id", None)
-    
-    # Get existing task for deadline change tracking
+    # Get existing task
     existing = await db.video_tasks.find_one({"id": task_id})
     if not existing:
         raise HTTPException(status_code=404, detail="Task not found")
+    
+    # Video editors can update status and final_duration of their tasks
+    if user["role"] == "video_editor":
+        if existing.get("assigned_editor_id") != user["id"]:
+            raise HTTPException(status_code=403, detail="Not authorized")
+        # Allow status and final_duration updates
+        allowed_updates = {}
+        if "status" in updates:
+            allowed_updates["status"] = updates["status"]
+        if "final_duration_minutes" in updates:
+            allowed_updates["final_duration_minutes"] = updates["final_duration_minutes"]
+        updates = allowed_updates
+    
+    updates.pop("id", None)
+    old_status = existing.get("status")
+    new_status = updates.get("status")
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    
+    # Validate status transition (strict order)
+    if new_status and new_status != old_status:
+        # Validate new status is in allowed list
+        if new_status not in VIDEO_STATUSES:
+            raise HTTPException(status_code=400, detail=f"Invalid status. Must be one of: {VIDEO_STATUSES}")
+        
+        # Check correction limit (max 2 corrections)
+        if new_status == "correction_in_progress":
+            current_count = existing.get("correction_count", 0)
+            if current_count >= 2:
+                raise HTTPException(status_code=400, detail="Maximum 2 correction cycles reached. Admin intervention required.")
+            updates["correction_count"] = current_count + 1
+            if current_count + 1 >= 2:
+                updates["correction_blocked"] = True
+        
+        # SLA Logic
+        # Start SLA when moving to in_progress
+        if new_status == "in_progress" and not existing.get("sla_start_date"):
+            updates["sla_start_date"] = today
+        
+        # SLA MET when first draft is sent
+        if new_status == "first_draft_sent" and not existing.get("sla_met"):
+            updates["sla_met"] = True
+            updates["sla_met_date"] = today
+        
+        # SLA PAUSED when awaiting client
+        if new_status in ["awaiting_client_response", "client_correction_awaiting"]:
+            if not existing.get("sla_paused_at"):
+                updates["sla_paused_at"] = today
+        
+        # SLA RESUMES when correction starts
+        if new_status == "correction_in_progress" and existing.get("sla_paused_at"):
+            # Calculate paused days and add to total
+            paused_at = existing.get("sla_paused_at")
+            if paused_at:
+                paused_days = (datetime.strptime(today, "%Y-%m-%d") - datetime.strptime(paused_at, "%Y-%m-%d")).days
+                total_paused = existing.get("sla_total_paused_days", 0) + paused_days
+                updates["sla_total_paused_days"] = total_paused
+            updates["sla_paused_at"] = None  # Clear paused state
+        
+        # Color Grade SLA starts (3 days)
+        if new_status == "color_grade_in_progress":
+            updates["color_grade_sla_start"] = today
+            color_deadline = (datetime.strptime(today, "%Y-%m-%d") + timedelta(days=3)).strftime("%Y-%m-%d")
+            updates["color_grade_sla_deadline"] = color_deadline
+        
+        # Final submission - require duration
+        if new_status == "final_submission":
+            final_duration = updates.get("final_duration_minutes") or existing.get("final_duration_minutes")
+            if not final_duration:
+                raise HTTPException(status_code=400, detail="Final video duration is required to complete the task")
+            updates["completed_date"] = today
     
     # Handle deadline change - require reason
     if "delivery_deadline" in updates and updates["delivery_deadline"] != existing.get("delivery_deadline"):
@@ -779,7 +841,6 @@ async def update_video_task(task_id: str, updates: dict, user: dict = Depends(ge
         if not deadline_change_reason:
             raise HTTPException(status_code=400, detail="Reason is required when changing deadline")
         
-        # Create deadline change log entry
         change_log = {
             "changed_at": datetime.now(timezone.utc).isoformat(),
             "changed_by_id": user["id"],
@@ -788,8 +849,6 @@ async def update_video_task(task_id: str, updates: dict, user: dict = Depends(ge
             "new_deadline": updates["delivery_deadline"],
             "reason": deadline_change_reason
         }
-        
-        # Append to history
         history = existing.get("deadline_change_history", [])
         history.append(change_log)
         updates["deadline_change_history"] = history
@@ -797,12 +856,9 @@ async def update_video_task(task_id: str, updates: dict, user: dict = Depends(ge
     # Set assigned_date when editor is assigned if not already set
     if updates.get("assigned_editor_id") and updates.get("assigned_editor_id") != "":
         if not existing.get("assigned_date") and not updates.get("assigned_date"):
-            updates["assigned_date"] = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+            updates["assigned_date"] = today
         if not existing.get("start_date"):
-            updates["start_date"] = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    
-    if updates.get("status") == "completed":
-        updates["completed_date"] = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+            updates["start_date"] = today
     
     result = await db.video_tasks.update_one({"id": task_id}, {"$set": updates})
     if result.matched_count == 0:
