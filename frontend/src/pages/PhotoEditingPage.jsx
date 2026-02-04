@@ -269,6 +269,7 @@ export default function PhotoEditingPage() {
                     <TableHead>Photos to Edit</TableHead>
                     {isManager() && <TableHead>Assigned To</TableHead>}
                     <TableHead>Deadline</TableHead>
+                    <TableHead>Submit Date</TableHead>
                     <TableHead>Current Status</TableHead>
                     <TableHead>SLA</TableHead>
                     <TableHead>Update Status</TableHead>
@@ -313,6 +314,13 @@ export default function PhotoEditingPage() {
                       )}
                       <TableCell>{formatDate(task.delivery_deadline)}</TableCell>
                       <TableCell>
+                        {task.completed_date ? (
+                          <span className="text-sm">{formatDate(task.completed_date)}</span>
+                        ) : (
+                          <span className="text-muted-foreground text-sm">-</span>
+                        )}
+                      </TableCell>
+                      <TableCell>
                         <Badge variant="outline" className="text-xs">
                           {statusLabels[task.status]}
                         </Badge>
@@ -321,7 +329,7 @@ export default function PhotoEditingPage() {
                       <TableCell>
                         <Select
                           value={task.status}
-                          onValueChange={(value) => handleUpdateTask(task.id, { status: value })}
+                          onValueChange={(value) => handleStatusChange(task, value)}
                         >
                           <SelectTrigger className="w-32 h-8" data-testid={`update-status-${task.id}`}>
                             <SelectValue />
@@ -341,6 +349,49 @@ export default function PhotoEditingPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* SLA Miss Remarks Dialog */}
+      <Dialog open={showRemarksDialog} onOpenChange={setShowRemarksDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-amber-400">
+              <AlertTriangle className="w-5 h-5" />
+              SLA Missed - Remarks Required
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30">
+              <p className="text-sm text-amber-400">
+                This project has missed its SLA deadline. Please provide remarks explaining the delay before submitting.
+              </p>
+            </div>
+            <div className="space-y-2">
+              <p className="text-sm text-muted-foreground">
+                <strong>Client:</strong> {pendingTask?.client_name}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                <strong>Deadline:</strong> {formatDate(pendingTask?.delivery_deadline)}
+              </p>
+            </div>
+            <div className="space-y-2">
+              <Label>Remarks for Delay *</Label>
+              <Textarea
+                value={slaRemarks}
+                onChange={(e) => setSlaRemarks(e.target.value)}
+                placeholder="Please explain the reason for the delay..."
+                className="min-h-[100px]"
+                data-testid="sla-remarks-input"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowRemarksDialog(false)}>Cancel</Button>
+            <Button onClick={handleSubmitWithRemarks} data-testid="submit-with-remarks-btn">
+              Submit Project
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
