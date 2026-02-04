@@ -90,6 +90,21 @@ export default function PhotoEditingPage() {
   const totalTasks = tasks.length;
   const completedTasks = tasks.filter(t => t.status === 'completed').length;
   const overdueTasks = tasks.filter(t => getSLAStatus(t.delivery_deadline) === 'red' && t.status !== 'completed').length;
+  
+  // Completed this month
+  const now = new Date();
+  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  const completedThisMonth = tasks.filter(t => {
+    if (t.status !== 'completed' || !t.completed_date) return false;
+    const completedDate = new Date(t.completed_date);
+    return completedDate >= startOfMonth;
+  }).length;
+
+  // Get task type label
+  const getTaskTypeLabel = (taskName) => {
+    const type = photoTaskTypes.find(t => t.value === taskName);
+    return type ? type.label : taskName || '-';
+  };
 
   if (loading) {
     return (
