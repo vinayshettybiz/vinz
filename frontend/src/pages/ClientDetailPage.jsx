@@ -619,7 +619,7 @@ export default function ClientDetailPage() {
           ) : (
             <div className="grid gap-4">
               {videoTasks.map((task) => (
-                <Card key={task.id} className="card-hover">
+                <Card key={task.id} className={cn("card-hover", task.correction_blocked && "border-red-500/50")}>
                   <CardContent className="p-4">
                     <div className="flex items-center justify-between">
                       <div className="space-y-1">
@@ -630,6 +630,9 @@ export default function ClientDetailPage() {
                               <Edit className="w-3 h-3" />
                             </Button>
                           )}
+                          <Button variant="ghost" size="icon" className="h-6 w-6 text-primary" onClick={() => openVideoStatusDialog(task)} data-testid="video-status-btn">
+                            <PlayCircle className="w-3 h-3" />
+                          </Button>
                           {task.deadline_change_history?.length > 0 && (
                             <Button variant="ghost" size="icon" className="h-6 w-6 text-amber-400" onClick={() => openHistoryDialog(task)}>
                               <History className="w-3 h-3" />
@@ -642,10 +645,29 @@ export default function ClientDetailPage() {
                         <p className="text-xs text-muted-foreground">
                           Assigned: {formatDate(task.assigned_date)} • Deadline: {formatDate(task.delivery_deadline)}
                         </p>
+                        {/* Correction count indicator */}
+                        {task.correction_count > 0 && (
+                          <div className="flex items-center gap-1 mt-1">
+                            <Badge variant={task.correction_blocked ? "destructive" : "secondary"} className="text-xs">
+                              {task.correction_count}/2 Corrections
+                            </Badge>
+                            {task.correction_blocked && (
+                              <span className="text-xs text-red-400 flex items-center gap-1">
+                                <AlertCircle className="w-3 h-3" /> Max reached
+                              </span>
+                            )}
+                          </div>
+                        )}
+                        {/* Final duration if completed */}
+                        {task.final_duration_minutes && (
+                          <p className="text-xs text-muted-foreground">
+                            Duration: {Math.floor(task.final_duration_minutes / 60)}h {task.final_duration_minutes % 60}m
+                          </p>
+                        )}
                       </div>
-                      <div className="text-right">
-                        <Badge variant="outline" className="mb-2">{statusLabels[task.status]}</Badge>
-                        <div>{getSLABadge(task.delivery_deadline, task.status)}</div>
+                      <div className="text-right space-y-1">
+                        <Badge variant="outline" className="mb-2">{statusLabels[task.status] || task.status}</Badge>
+                        <div>{getVideoSLABadge(task)}</div>
                       </div>
                     </div>
                   </CardContent>
