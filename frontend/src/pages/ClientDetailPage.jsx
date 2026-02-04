@@ -857,6 +857,21 @@ export default function ClientDetailPage() {
               </Select>
             </div>
             <div className="space-y-2">
+              <Label>Expected Duration (minutes)</Label>
+              <Input
+                type="number"
+                value={videoForm.expected_duration_minutes}
+                onChange={(e) => setVideoForm({ ...videoForm, expected_duration_minutes: e.target.value })}
+                placeholder="e.g., 45 for 45 minutes"
+                data-testid="video-expected-duration-input"
+              />
+              {videoForm.expected_duration_minutes && (
+                <p className="text-xs text-muted-foreground">
+                  Target: {Math.floor(parseInt(videoForm.expected_duration_minutes) / 60)}h {parseInt(videoForm.expected_duration_minutes) % 60}m
+                </p>
+              )}
+            </div>
+            <div className="space-y-2">
               <Label>Assign Video Editor</Label>
               <Select
                 value={videoForm.assigned_editor_id}
