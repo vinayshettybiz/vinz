@@ -605,7 +605,16 @@ export default function ClientDetailPage() {
                   ))}
                 </SelectContent>
               </Select>
-              <p className="text-xs text-muted-foreground">Deadline: 24 days from assignment</p>
+            </div>
+            <div className="space-y-2">
+              <Label>Assigned Date</Label>
+              <Input
+                type="date"
+                value={photoForm.assigned_date}
+                onChange={(e) => setPhotoForm({ ...photoForm, assigned_date: e.target.value })}
+                data-testid="photo-assigned-date-input"
+              />
+              <p className="text-xs text-muted-foreground">Default: Today. Deadline: 25 days from assigned date</p>
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setShowPhotoDialog(false)}>Cancel</Button>
