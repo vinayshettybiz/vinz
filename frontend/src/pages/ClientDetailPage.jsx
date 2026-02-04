@@ -658,6 +658,16 @@ export default function ClientDetailPage() {
               </Select>
             </div>
             <div className="space-y-2">
+              <Label>Assigned Date</Label>
+              <Input
+                type="date"
+                value={videoForm.assigned_date}
+                onChange={(e) => setVideoForm({ ...videoForm, assigned_date: e.target.value })}
+                data-testid="video-assigned-date-input"
+              />
+              <p className="text-xs text-muted-foreground">Default: Today</p>
+            </div>
+            <div className="space-y-2">
               <Label>Delivery Deadline</Label>
               <Input
                 type="date"
@@ -665,6 +675,7 @@ export default function ClientDetailPage() {
                 onChange={(e) => setVideoForm({ ...videoForm, delivery_deadline: e.target.value })}
                 data-testid="video-deadline-input"
               />
+              <p className="text-xs text-muted-foreground">Default: 60 days from assigned date</p>
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setShowVideoDialog(false)}>Cancel</Button>
