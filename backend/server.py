@@ -107,6 +107,7 @@ class ClientImport(BaseModel):
     location: Optional[str] = None
     sales_agent_name: Optional[str] = None
     status: Optional[str] = "Closed"
+    payment_pending: Optional[bool] = True  # True = payment pending, False = 90% received
     services_offered: Optional[List[ServiceOffered]] = []
     events_list: Optional[List[EventItem]] = []
     allocations: Optional[List[AllocationItem]] = []
