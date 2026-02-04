@@ -649,13 +649,18 @@ async def create_photo_task(task_data: PhotoTaskCreate, user: dict = Depends(req
 
 @api_router.put("/photo-tasks/{task_id}")
 async def update_photo_task(task_id: str, updates: dict, user: dict = Depends(get_current_user)):
-    # Photo editors can only update status of their tasks
+    # Photo editors can only update status and sla_miss_remarks of their tasks
     if user["role"] == "photo_editor":
         task = await db.photo_tasks.find_one({"id": task_id})
         if not task or task.get("assigned_editor_id") != user["id"]:
             raise HTTPException(status_code=403, detail="Not authorized")
-        # Only allow status update
-        updates = {"status": updates.get("status")} if "status" in updates else {}
+        # Only allow status and sla_miss_remarks updates
+        allowed_updates = {}
+        if "status" in updates:
+            allowed_updates["status"] = updates["status"]
+        if "sla_miss_remarks" in updates:
+            allowed_updates["sla_miss_remarks"] = updates["sla_miss_remarks"]
+        updates = allowed_updates
     
     updates.pop("id", None)
     
@@ -663,6 +668,18 @@ async def update_photo_task(task_id: str, updates: dict, user: dict = Depends(ge
     existing = await db.photo_tasks.find_one({"id": task_id})
     if not existing:
         raise HTTPException(status_code=404, detail="Task not found")
+    
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    
+    # Check if completing an overdue task - require remarks
+    if updates.get("status") == "completed":
+        deadline = existing.get("delivery_deadline")
+        if deadline and deadline < today:
+            # SLA is missed - require remarks
+            sla_miss_remarks = updates.get("sla_miss_remarks")
+            if not sla_miss_remarks:
+                raise HTTPException(status_code=400, detail="Remarks are required when submitting an overdue project")
+        updates["completed_date"] = today
     
     # Handle deadline change - require reason
     if "delivery_deadline" in updates and updates["delivery_deadline"] != existing.get("delivery_deadline"):
@@ -688,13 +705,9 @@ async def update_photo_task(task_id: str, updates: dict, user: dict = Depends(ge
     # Set assigned_date when editor is assigned if not already set
     if updates.get("assigned_editor_id") and updates.get("assigned_editor_id") != "":
         if not existing.get("assigned_date") and not updates.get("assigned_date"):
-            updates["assigned_date"] = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+            updates["assigned_date"] = today
         if not existing.get("start_date"):
-            updates["start_date"] = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    
-    # Set completed date when status changes to completed
-    if updates.get("status") == "completed":
-        updates["completed_date"] = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+            updates["start_date"] = today
     
     result = await db.photo_tasks.update_one({"id": task_id}, {"$set": updates})
     if result.matched_count == 0:
