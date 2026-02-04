@@ -227,28 +227,16 @@ export default function ClientDetailPage() {
           </Badge>
         )}
         {paymentPending && (
-          <Badge className="bg-rose-500/15 text-rose-400 border-rose-500/20">
+          <Badge className="bg-amber-500/15 text-amber-400 border-amber-500/20">
             Payment Pending
           </Badge>
         )}
+        {!paymentPending && isImported && (
+          <Badge className="bg-emerald-500/15 text-emerald-400 border-emerald-500/20">
+            Payment Cleared
+          </Badge>
+        )}
       </div>
-
-      {/* Payment Pending Warning */}
-      {paymentPending && (
-        <Card className="border-rose-500/30 bg-rose-500/5">
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <Ban className="w-5 h-5 text-rose-400" />
-              <div>
-                <p className="font-medium text-rose-400">Production Tasks Blocked</p>
-                <p className="text-sm text-muted-foreground">
-                  90% payment required before any editing work can begin. No samples, edits, or drafts until payment is cleared.
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      )}
 
       {/* Client Info Card */}
       <Card>
