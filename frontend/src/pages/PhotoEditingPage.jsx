@@ -77,6 +77,48 @@ export default function PhotoEditingPage() {
     }
   };
 
+  // Handle status change - check if overdue before completing
+  const handleStatusChange = (task, newStatus) => {
+    if (newStatus === 'completed') {
+      // Check if task is overdue
+      const today = new Date().toISOString().split('T')[0];
+      const isOverdue = task.delivery_deadline && task.delivery_deadline < today;
+      
+      if (isOverdue) {
+        // Show remarks dialog
+        setPendingTask({ ...task, newStatus });
+        setSlaRemarks('');
+        setShowRemarksDialog(true);
+        return;
+      }
+    }
+    // Not overdue or not completing - proceed directly
+    handleUpdateTask(task.id, { status: newStatus });
+  };
+
+  // Submit with remarks for overdue task
+  const handleSubmitWithRemarks = async () => {
+    if (!pendingTask || !slaRemarks.trim()) {
+      toast.error('Please enter remarks for the delayed submission');
+      return;
+    }
+    
+    try {
+      await photoTaskAPI.update(pendingTask.id, {
+        status: 'completed',
+        sla_miss_remarks: slaRemarks
+      });
+      toast.success('Task completed with remarks');
+      setShowRemarksDialog(false);
+      setPendingTask(null);
+      setSlaRemarks('');
+      fetchData();
+    } catch (error) {
+      const msg = error.response?.data?.detail || 'Failed to update task';
+      toast.error(msg);
+    }
+  };
+
   const getSLABadge = (deadline, status) => {
     if (status === 'completed') return null;
     const sla = getSLAStatus(deadline);
