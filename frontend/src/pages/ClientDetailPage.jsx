@@ -131,14 +131,27 @@ export default function ClientDetailPage() {
     e.preventDefault();
     try {
       const editor = editors.find(e => e.id === videoForm.assigned_editor_id);
+      // Use assigned_date or today as base, then add 60 days for deadline if not provided
+      const assignedDateStr = videoForm.assigned_date || new Date().toISOString().split('T')[0];
+      let deadlineStr = videoForm.delivery_deadline;
+      if (!deadlineStr) {
+        const baseDate = videoForm.assigned_date ? new Date(videoForm.assigned_date) : new Date();
+        const deadline = new Date(baseDate);
+        deadline.setDate(deadline.getDate() + 60);
+        deadlineStr = deadline.toISOString().split('T')[0];
+      }
+      
       await videoTaskAPI.create({
-        ...videoForm,
+        video_type: videoForm.video_type,
         client_id: id,
+        assigned_editor_id: videoForm.assigned_editor_id,
         assigned_editor_name: editor?.name,
+        assigned_date: assignedDateStr,
+        delivery_deadline: deadlineStr,
       });
       toast.success('Video task created');
       setShowVideoDialog(false);
-      setVideoForm({ video_type: 'film', assigned_editor_id: '', delivery_deadline: '' });
+      setVideoForm({ video_type: 'film', assigned_editor_id: '', assigned_date: '', delivery_deadline: '' });
       fetchData();
     } catch (error) {
       toast.error('Failed to create video task');
