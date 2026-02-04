@@ -428,6 +428,7 @@ export default function DashboardPage() {
   }
 
   // Manager/Admin Dashboard (Original)
+  return (
     <div className="space-y-8 animate-fade-in" data-testid="dashboard-page">
       {/* Header */}
       <div className="page-header">
