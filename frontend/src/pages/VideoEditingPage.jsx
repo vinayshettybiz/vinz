@@ -358,9 +358,16 @@ export default function VideoEditingPage() {
                         </TableCell>
                         <TableCell className="font-medium">{task.client_name}</TableCell>
                         <TableCell>
-                          <Badge variant="secondary" className="capitalize">
-                            {task.video_type?.replace('_', ' ')}
-                          </Badge>
+                          <div className="flex flex-col gap-1">
+                            <Badge variant="secondary" className="capitalize w-fit">
+                              {task.video_type?.replace('_', ' ')}
+                            </Badge>
+                            {task.expected_duration_minutes && (
+                              <span className="text-xs text-muted-foreground">
+                                Expected: {Math.floor(task.expected_duration_minutes / 60)}h {task.expected_duration_minutes % 60}m
+                              </span>
+                            )}
+                          </div>
                         </TableCell>
                         {isManager() && (
                           <TableCell>
