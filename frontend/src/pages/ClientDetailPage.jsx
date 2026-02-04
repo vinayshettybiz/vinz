@@ -64,8 +64,8 @@ export default function ClientDetailPage() {
   const [showPhotoDialog, setShowPhotoDialog] = useState(false);
   const [showVideoDialog, setShowVideoDialog] = useState(false);
   const [showAlbumDialog, setShowAlbumDialog] = useState(false);
-  const [photoForm, setPhotoForm] = useState({ task_name: '', photos_selected: '', assigned_editor_id: '' });
-  const [videoForm, setVideoForm] = useState({ video_type: 'film', assigned_editor_id: '', delivery_deadline: '' });
+  const [photoForm, setPhotoForm] = useState({ task_name: '', photos_selected: '', assigned_editor_id: '', assigned_date: '' });
+  const [videoForm, setVideoForm] = useState({ video_type: 'film', assigned_editor_id: '', assigned_date: '', delivery_deadline: '' });
   const [albumForm, setAlbumForm] = useState({ album_type: 'Premium', album_size: '12x36', pages: 40, assigned_designer_id: '' });
 
   useEffect(() => {
@@ -101,23 +101,26 @@ export default function ClientDetailPage() {
     e.preventDefault();
     try {
       const editor = editors.find(e => e.id === photoForm.assigned_editor_id);
-      // Default deadline: 24 days from today
-      const deadline = new Date();
-      deadline.setDate(deadline.getDate() + 24);
+      // Use assigned_date or today as base, then add 25 days for deadline
+      const baseDate = photoForm.assigned_date ? new Date(photoForm.assigned_date) : new Date();
+      const deadline = new Date(baseDate);
+      deadline.setDate(deadline.getDate() + 25);
       const deadlineStr = deadline.toISOString().split('T')[0];
+      const assignedDateStr = photoForm.assigned_date || new Date().toISOString().split('T')[0];
       
       await photoTaskAPI.create({
         client_id: id,
         task_name: photoForm.task_name,
-        total_photos_shot: parseInt(photoForm.photos_selected), // Same as selected
+        total_photos_shot: parseInt(photoForm.photos_selected),
         photos_selected: parseInt(photoForm.photos_selected),
         assigned_editor_id: photoForm.assigned_editor_id,
         assigned_editor_name: editor?.name,
+        assigned_date: assignedDateStr,
         delivery_deadline: deadlineStr,
       });
       toast.success('Photo task created');
       setShowPhotoDialog(false);
-      setPhotoForm({ task_name: '', photos_selected: '', assigned_editor_id: '' });
+      setPhotoForm({ task_name: '', photos_selected: '', assigned_editor_id: '', assigned_date: '' });
       fetchData();
     } catch (error) {
       toast.error('Failed to create photo task');
