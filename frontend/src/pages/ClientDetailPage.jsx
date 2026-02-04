@@ -388,14 +388,9 @@ export default function ClientDetailPage() {
 
         {/* Photo Tab */}
         <TabsContent value="photo" className="space-y-4">
-          {isManager() && !paymentPending && (
+          {isManager() && (
             <Button onClick={() => setShowPhotoDialog(true)} data-testid="add-photo-task-btn">
               <Plus className="w-4 h-4 mr-2" /> Add Photo Task
-            </Button>
-          )}
-          {isManager() && paymentPending && (
-            <Button disabled className="opacity-50 cursor-not-allowed" data-testid="add-photo-task-btn-disabled">
-              <Ban className="w-4 h-4 mr-2" /> Task Blocked - Payment Pending
             </Button>
           )}
           {photoTasks.length === 0 ? (
@@ -426,14 +421,9 @@ export default function ClientDetailPage() {
 
         {/* Video Tab */}
         <TabsContent value="video" className="space-y-4">
-          {isManager() && !paymentPending && (
+          {isManager() && (
             <Button onClick={() => setShowVideoDialog(true)} data-testid="add-video-task-btn">
               <Plus className="w-4 h-4 mr-2" /> Add Video Task
-            </Button>
-          )}
-          {isManager() && paymentPending && (
-            <Button disabled className="opacity-50 cursor-not-allowed" data-testid="add-video-task-btn-disabled">
-              <Ban className="w-4 h-4 mr-2" /> Task Blocked - Payment Pending
             </Button>
           )}
           {videoTasks.length === 0 ? (
