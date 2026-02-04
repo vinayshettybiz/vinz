@@ -847,6 +847,90 @@ export default function ClientDetailPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      {/* Edit Task Dialog */}
+      <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit {editingTask?.type === 'photo' ? 'Photo' : 'Video'} Task</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleUpdateTask} className="space-y-4">
+            <div className="space-y-2">
+              <Label>Assigned Date</Label>
+              <Input
+                type="date"
+                value={editForm.assigned_date}
+                onChange={(e) => setEditForm({ ...editForm, assigned_date: e.target.value })}
+                data-testid="edit-assigned-date-input"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Delivery Deadline</Label>
+              <Input
+                type="date"
+                value={editForm.delivery_deadline}
+                onChange={(e) => setEditForm({ ...editForm, delivery_deadline: e.target.value })}
+                data-testid="edit-deadline-input"
+              />
+            </div>
+            {editForm.delivery_deadline !== (editingTask?.task?.delivery_deadline || '') && (
+              <div className="space-y-2">
+                <Label className="text-amber-400">Reason for Deadline Change *</Label>
+                <Textarea
+                  value={editForm.deadline_change_reason}
+                  onChange={(e) => setEditForm({ ...editForm, deadline_change_reason: e.target.value })}
+                  placeholder="Please provide a reason for changing the deadline..."
+                  required
+                  data-testid="deadline-reason-input"
+                  className="min-h-[80px]"
+                />
+                <p className="text-xs text-muted-foreground">This will be logged and visible to CRM Admin</p>
+              </div>
+            )}
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setShowEditDialog(false)}>Cancel</Button>
+              <Button type="submit" data-testid="save-edit-task-btn">Save Changes</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Deadline Change History Dialog */}
+      <Dialog open={showHistoryDialog} onOpenChange={setShowHistoryDialog}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <History className="w-5 h-5 text-amber-400" />
+              Deadline Change History
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 max-h-[400px] overflow-y-auto">
+            {historyTask?.deadline_change_history?.length > 0 ? (
+              historyTask.deadline_change_history.map((entry, idx) => (
+                <div key={idx} className="p-3 rounded-lg bg-secondary/30 border border-border/50 space-y-2">
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="font-medium">{entry.changed_by_name}</span>
+                    <span className="text-muted-foreground text-xs">{formatDate(entry.changed_at)}</span>
+                  </div>
+                  <div className="flex items-center gap-2 text-sm">
+                    <span className="text-muted-foreground">{formatDate(entry.old_deadline)}</span>
+                    <span>→</span>
+                    <span className="text-primary font-medium">{formatDate(entry.new_deadline)}</span>
+                  </div>
+                  <p className="text-sm text-muted-foreground bg-background/50 p-2 rounded">
+                    <span className="font-medium">Reason:</span> {entry.reason}
+                  </p>
+                </div>
+              ))
+            ) : (
+              <p className="text-center text-muted-foreground py-4">No deadline changes recorded</p>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowHistoryDialog(false)}>Close</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
