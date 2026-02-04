@@ -131,5 +131,6 @@ export const photoTaskTypes = [
   { value: 'traditional_set', label: 'Traditional Set' },
   { value: 'full_set', label: 'Full Set' },
   { value: 'correction_set', label: 'Correction Set' },
-  { value: 'extra_set', label: 'Extra Set' }
+  { value: 'extra_set', label: 'Extra Set' },
+  { value: 'sample_set', label: 'Sample Set' }
 ];
