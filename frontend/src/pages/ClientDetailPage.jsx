@@ -108,6 +108,7 @@ export default function ClientDetailPage() {
       
       await photoTaskAPI.create({
         client_id: id,
+        task_name: photoForm.task_name,
         total_photos_shot: parseInt(photoForm.photos_selected), // Same as selected
         photos_selected: parseInt(photoForm.photos_selected),
         assigned_editor_id: photoForm.assigned_editor_id,
@@ -116,7 +117,7 @@ export default function ClientDetailPage() {
       });
       toast.success('Photo task created');
       setShowPhotoDialog(false);
-      setPhotoForm({ photos_selected: '', assigned_editor_id: '' });
+      setPhotoForm({ task_name: '', photos_selected: '', assigned_editor_id: '' });
       fetchData();
     } catch (error) {
       toast.error('Failed to create photo task');
@@ -550,6 +551,20 @@ export default function ClientDetailPage() {
         <DialogContent>
           <DialogHeader><DialogTitle>Add Photo Task</DialogTitle></DialogHeader>
           <form onSubmit={handleCreatePhotoTask} className="space-y-4">
+            <div className="space-y-2">
+              <Label>Photo Task Name</Label>
+              <Select
+                value={photoForm.task_name}
+                onValueChange={(value) => setPhotoForm({ ...photoForm, task_name: value })}
+              >
+                <SelectTrigger data-testid="photo-task-name-select"><SelectValue placeholder="Select task type" /></SelectTrigger>
+                <SelectContent>
+                  {photoTaskTypes.map((type) => (
+                    <SelectItem key={type.value} value={type.value}>{type.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
             <div className="space-y-2">
               <Label>Photos to Edit</Label>
               <Input
