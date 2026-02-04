@@ -402,7 +402,7 @@ export default function VideoEditingPage() {
                           <Select
                             value={task.status}
                             onValueChange={(value) => handleStatusChange(task, value)}
-                            disabled={task.correction_blocked && task.status !== 'final_submission'}
+                            disabled={task.status === 'final_submission'}
                           >
                             <SelectTrigger className="w-40 h-8" data-testid={`update-video-status-${task.id}`}>
                               <SelectValue />
