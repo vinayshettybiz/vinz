@@ -206,6 +206,7 @@ export default function PhotoEditingPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Client</TableHead>
+                    <TableHead>Set Type</TableHead>
                     <TableHead>Wedding Date</TableHead>
                     <TableHead>Photos to Edit</TableHead>
                     {isManager() && <TableHead>Assigned To</TableHead>}
@@ -219,6 +220,11 @@ export default function PhotoEditingPage() {
                   {filteredTasks.map((task) => (
                     <TableRow key={task.id} className="table-row-hover" data-testid={`photo-task-${task.id}`}>
                       <TableCell className="font-medium">{task.client_name}</TableCell>
+                      <TableCell>
+                        <Badge variant="secondary" className="text-xs">
+                          {getTaskTypeLabel(task.task_name)}
+                        </Badge>
+                      </TableCell>
                       <TableCell>{formatDate(task.wedding_date)}</TableCell>
                       <TableCell>
                         <span className="font-medium">{task.photos_selected}</span>
