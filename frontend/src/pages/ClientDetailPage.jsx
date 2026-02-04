@@ -44,7 +44,6 @@ import {
   Calendar,
   Users,
   ClipboardList,
-  Ban,
 } from 'lucide-react';
 import { formatDate, statusLabels, daysRemaining, getSLAStatus, videoTypes, albumTypes, cn } from '../lib/utils';
 import { toast } from 'sonner';
