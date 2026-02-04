@@ -582,10 +582,6 @@ async def create_photo_task(task_data: PhotoTaskCreate, user: dict = Depends(req
     if not client:
         raise HTTPException(status_code=404, detail="Client not found")
     
-    # Payment gating - block task creation if payment is pending
-    if client.get("payment_pending", False):
-        raise HTTPException(status_code=403, detail="Cannot create tasks - 90% payment required")
-    
     task = PhotoTask(**task_data.model_dump())
     
     # Set default deadline to 30 days from now if not provided
