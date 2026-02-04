@@ -391,7 +391,7 @@ export default function ClientDetailPage() {
                       <div className="space-y-1">
                         <p className="font-medium">{task.photos_selected} photos to edit</p>
                         <p className="text-sm text-muted-foreground">
-                          Shot: {task.total_photos_shot} • Editor: {task.assigned_editor_name || 'Unassigned'}
+                          Assigned to: {task.assigned_editor_name || 'Unassigned'}
                         </p>
                       </div>
                       <div className="text-right">
