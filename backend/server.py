@@ -168,10 +168,22 @@ class PhotoTask(PhotoTaskBase):
     deadline_change_history: List[dict] = []  # Log of all deadline changes
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
+# Video Task Statuses (Strict Order)
+VIDEO_STATUSES = [
+    "not_started",
+    "in_progress",
+    "first_draft_sent",  # SLA MET at this point
+    "awaiting_client_response",  # SLA PAUSED
+    "correction_in_progress",  # SLA RESUMES
+    "client_correction_awaiting",  # SLA PAUSED
+    "color_grade_in_progress",  # Separate 3-day SLA starts
+    "final_submission"
+]
+
 # Video Task Models
 class VideoTaskBase(BaseModel):
     client_id: str
-    video_type: str  # film, reel, teaser, long_film
+    video_type: str  # film, reel, teaser, long_film, highlight
     assigned_editor_id: Optional[str] = None
     assigned_editor_name: Optional[str] = None
     assigned_date: Optional[str] = None  # Date when editor is assigned, editable
@@ -184,11 +196,29 @@ class VideoTaskCreate(VideoTaskBase):
 class VideoTask(VideoTaskBase):
     model_config = ConfigDict(extra="ignore")
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    status: str = "not_started"  # not_started, rough_cut, music_lock, color_grade, final_export, completed
+    status: str = "not_started"
     start_date: Optional[str] = None
     completed_date: Optional[str] = None
-    revision_count: int = 0
-    deadline_change_history: List[dict] = []  # Log of all deadline changes
+    
+    # SLA Tracking
+    sla_start_date: Optional[str] = None  # When SLA timer started
+    sla_paused_at: Optional[str] = None  # Timestamp when SLA was paused
+    sla_total_paused_days: int = 0  # Total days SLA was paused
+    sla_met: bool = False  # True when first_draft_sent is reached
+    sla_met_date: Optional[str] = None  # Date when SLA was met
+    
+    # Color Grade SLA (3 days)
+    color_grade_sla_start: Optional[str] = None
+    color_grade_sla_deadline: Optional[str] = None
+    
+    # Correction tracking
+    correction_count: int = 0  # Max 2 allowed
+    correction_blocked: bool = False  # True after 2 corrections
+    
+    # Final duration (mandatory on completion)
+    final_duration_minutes: Optional[int] = None
+    
+    deadline_change_history: List[dict] = []
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 # Album Models
