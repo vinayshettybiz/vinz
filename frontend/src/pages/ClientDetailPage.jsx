@@ -44,9 +44,12 @@ import {
   Calendar,
   Users,
   ClipboardList,
+  Edit,
+  History,
 } from 'lucide-react';
 import { formatDate, statusLabels, daysRemaining, getSLAStatus, videoTypes, albumTypes, photoTaskTypes, cn } from '../lib/utils';
 import { toast } from 'sonner';
+import { Textarea } from '../components/ui/textarea';
 
 export default function ClientDetailPage() {
   const { id } = useParams();
@@ -67,6 +70,13 @@ export default function ClientDetailPage() {
   const [photoForm, setPhotoForm] = useState({ task_name: '', photos_selected: '', assigned_editor_id: '', assigned_date: '' });
   const [videoForm, setVideoForm] = useState({ video_type: 'film', assigned_editor_id: '', assigned_date: '', delivery_deadline: '' });
   const [albumForm, setAlbumForm] = useState({ album_type: 'Premium', album_size: '12x36', pages: 40, assigned_designer_id: '' });
+  
+  // Edit task states
+  const [editingTask, setEditingTask] = useState(null); // { type: 'photo'|'video', task: {...} }
+  const [showEditDialog, setShowEditDialog] = useState(false);
+  const [editForm, setEditForm] = useState({ assigned_date: '', delivery_deadline: '', deadline_change_reason: '' });
+  const [showHistoryDialog, setShowHistoryDialog] = useState(false);
+  const [historyTask, setHistoryTask] = useState(null);
 
   useEffect(() => {
     fetchData();
