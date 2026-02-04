@@ -4,6 +4,16 @@ import { photoTaskAPI, userAPI } from '../lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
+import { Textarea } from '../components/ui/textarea';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '../components/ui/dialog';
 import {
   Select,
   SelectContent,
@@ -19,7 +29,7 @@ import {
   TableHeader,
   TableRow,
 } from '../components/ui/table';
-import { Camera, Clock, CheckCircle2, CalendarCheck } from 'lucide-react';
+import { Camera, Clock, CheckCircle2, CalendarCheck, AlertTriangle } from 'lucide-react';
 import { formatDate, statusLabels, daysRemaining, getSLAStatus, photoTaskTypes, cn } from '../lib/utils';
 import { toast } from 'sonner';
 
@@ -31,6 +41,11 @@ export default function PhotoEditingPage() {
   const [editors, setEditors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all');
+  
+  // Remarks dialog state for overdue submissions
+  const [showRemarksDialog, setShowRemarksDialog] = useState(false);
+  const [pendingTask, setPendingTask] = useState(null);
+  const [slaRemarks, setSlaRemarks] = useState('');
 
   useEffect(() => {
     fetchData();
@@ -57,7 +72,8 @@ export default function PhotoEditingPage() {
       toast.success('Task updated');
       fetchData();
     } catch (error) {
-      toast.error('Failed to update task');
+      const msg = error.response?.data?.detail || 'Failed to update task';
+      toast.error(msg);
     }
   };
 
