@@ -119,9 +119,10 @@ export const albumTypes = [
 
 // Video types
 export const videoTypes = [
-  { value: 'film', label: 'Candid Film' },
+  { value: 'film', label: 'Full Film' },
+  { value: 'highlight', label: 'Highlight Film' },
   { value: 'reel', label: 'Reel' },
-  { value: 'teaser', label: 'Teaser' },
+  { value: 'teaser', label: 'Teaser/Trailer' },
   { value: 'long_film', label: 'Long Film' }
 ];
 
