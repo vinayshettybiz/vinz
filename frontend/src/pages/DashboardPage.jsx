@@ -80,11 +80,59 @@ export default function DashboardPage() {
       return <span className="text-muted-foreground text-sm">-</span>;
     }
     const label = statusLabels[status] || status;
-    const isComplete = status === 'completed';
+    const isComplete = status === 'completed' || status === 'final_submission';
     return (
       <Badge variant={isComplete ? 'default' : 'secondary'} className="text-xs">
         {label}
       </Badge>
+    );
+  };
+
+  // Get task type label for photo tasks
+  const getTaskTypeLabel = (taskName) => {
+    const type = photoTaskTypes.find(t => t.value === taskName);
+    return type ? type.label : taskName || '-';
+  };
+
+  // Calculate editor-specific stats
+  const getEditorStats = () => {
+    const now = new Date();
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    
+    const totalTasks = editorTasks.length;
+    const pendingTasks = editorTasks.filter(t => t.status !== 'completed' && t.status !== 'final_submission').length;
+    const completedTasks = editorTasks.filter(t => t.status === 'completed' || t.status === 'final_submission').length;
+    const overdueTasks = editorTasks.filter(t => {
+      if (t.status === 'completed' || t.status === 'final_submission') return false;
+      return getSLAStatus(t.delivery_deadline) === 'red';
+    }).length;
+    const completedThisMonth = editorTasks.filter(t => {
+      if (t.status !== 'completed' && t.status !== 'final_submission') return false;
+      if (!t.completed_date) return false;
+      const completedDate = new Date(t.completed_date);
+      return completedDate >= startOfMonth;
+    }).length;
+    
+    return { totalTasks, pendingTasks, completedTasks, overdueTasks, completedThisMonth };
+  };
+
+  // Get SLA badge for editor tasks
+  const getEditorSLABadge = (deadline, status) => {
+    if (status === 'completed' || status === 'final_submission') return null;
+    const sla = getSLAStatus(deadline);
+    const days = daysRemaining(deadline);
+    if (days === null) return null;
+    const config = {
+      green: { className: 'sla-green', icon: CheckCircle2 },
+      yellow: { className: 'sla-yellow', icon: Clock },
+      red: { className: 'sla-red', icon: Clock },
+    };
+    const { className, icon: Icon } = config[sla];
+    return (
+      <span className={cn('sla-badge', className)}>
+        <Icon className="w-3 h-3" />
+        {days >= 0 ? `${days}d left` : `${Math.abs(days)}d overdue`}
+      </span>
     );
   };
 
@@ -96,7 +144,290 @@ export default function DashboardPage() {
     );
   }
 
-  return (
+  // Photo Editor Dashboard
+  if (isPhotoEditor()) {
+    const editorStats = getEditorStats();
+    return (
+      <div className="space-y-8 animate-fade-in" data-testid="dashboard-page">
+        <div className="page-header">
+          <h1 className="page-title">My Dashboard</h1>
+          <p className="page-description">
+            Welcome back, {user?.name}. Here's your photo editing overview.
+          </p>
+        </div>
+
+        {/* Editor Stats */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          <Card className="card-hover">
+            <CardContent className="p-6">
+              <div className="flex items-start justify-between">
+                <div>
+                  <p className="text-sm text-muted-foreground">My Tasks</p>
+                  <p className="stat-value mt-1">{editorStats.pendingTasks}</p>
+                  <p className="text-xs text-muted-foreground mt-1">pending</p>
+                </div>
+                <div className="w-12 h-12 rounded-xl bg-blue-500/10 flex items-center justify-center">
+                  <Camera className="w-6 h-6 text-blue-400" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="card-hover">
+            <CardContent className="p-6">
+              <div className="flex items-start justify-between">
+                <div>
+                  <p className="text-sm text-muted-foreground">Completed</p>
+                  <p className="stat-value mt-1">{editorStats.completedTasks}</p>
+                  <p className="text-xs text-muted-foreground mt-1">total</p>
+                </div>
+                <div className="w-12 h-12 rounded-xl bg-emerald-500/10 flex items-center justify-center">
+                  <CheckCircle2 className="w-6 h-6 text-emerald-400" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="card-hover">
+            <CardContent className="p-6">
+              <div className="flex items-start justify-between">
+                <div>
+                  <p className="text-sm text-muted-foreground">This Month</p>
+                  <p className="stat-value mt-1">{editorStats.completedThisMonth}</p>
+                  <p className="text-xs text-muted-foreground mt-1">completed</p>
+                </div>
+                <div className="w-12 h-12 rounded-xl bg-purple-500/10 flex items-center justify-center">
+                  <CalendarCheck className="w-6 h-6 text-purple-400" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="card-hover">
+            <CardContent className="p-6">
+              <div className="flex items-start justify-between">
+                <div>
+                  <p className="text-sm text-muted-foreground">Overdue</p>
+                  <p className="stat-value mt-1">{editorStats.overdueTasks}</p>
+                  <p className="text-xs mt-1">
+                    {editorStats.overdueTasks > 0 ? (
+                      <span className="text-rose-400">needs attention</span>
+                    ) : (
+                      <span className="text-emerald-400">all on track</span>
+                    )}
+                  </p>
+                </div>
+                <div className="w-12 h-12 rounded-xl bg-rose-500/10 flex items-center justify-center">
+                  <Clock className="w-6 h-6 text-rose-400" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Overdue Alert */}
+        {editorStats.overdueTasks > 0 && (
+          <Card className="border-rose-500/20 bg-rose-500/5">
+            <CardContent className="p-4">
+              <div className="flex items-center gap-3">
+                <AlertTriangle className="w-5 h-5 text-rose-400" />
+                <div>
+                  <p className="text-sm font-medium text-rose-400">Attention Required</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    You have {editorStats.overdueTasks} overdue task(s). Please prioritize these.
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* My Tasks Table */}
+        <Card>
+          <CardHeader className="border-b border-border/50">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-lg">My Assigned Tasks</CardTitle>
+              <Button variant="outline" size="sm" onClick={() => navigate('/photo-editing')}>
+                View All <ArrowRight className="w-4 h-4 ml-2" />
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent className="p-0">
+            {editorTasks.length === 0 ? (
+              <div className="empty-state py-16">
+                <Camera className="empty-state-icon" />
+                <p className="empty-state-title">No tasks assigned</p>
+                <p className="empty-state-description">You don't have any tasks assigned yet.</p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Client</TableHead>
+                      <TableHead>Set Type</TableHead>
+                      <TableHead>Photos</TableHead>
+                      <TableHead>Deadline</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>SLA</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {editorTasks.slice(0, 10).map((task) => (
+                      <TableRow key={task.id} className="table-row-hover">
+                        <TableCell className="font-medium">{task.client_name}</TableCell>
+                        <TableCell>
+                          <Badge variant="secondary" className="text-xs">
+                            {getTaskTypeLabel(task.task_name)}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>{task.photos_selected}</TableCell>
+                        <TableCell>{formatDate(task.delivery_deadline)}</TableCell>
+                        <TableCell>{getStatusBadge(task.status)}</TableCell>
+                        <TableCell>{getEditorSLABadge(task.delivery_deadline, task.status)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  // Video Editor Dashboard
+  if (isVideoEditor()) {
+    const editorStats = getEditorStats();
+    return (
+      <div className="space-y-8 animate-fade-in" data-testid="dashboard-page">
+        <div className="page-header">
+          <h1 className="page-title">My Dashboard</h1>
+          <p className="page-description">
+            Welcome back, {user?.name}. Here's your video editing overview.
+          </p>
+        </div>
+
+        {/* Editor Stats */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          <Card className="card-hover">
+            <CardContent className="p-6">
+              <div className="flex items-start justify-between">
+                <div>
+                  <p className="text-sm text-muted-foreground">My Tasks</p>
+                  <p className="stat-value mt-1">{editorStats.pendingTasks}</p>
+                  <p className="text-xs text-muted-foreground mt-1">pending</p>
+                </div>
+                <div className="w-12 h-12 rounded-xl bg-purple-500/10 flex items-center justify-center">
+                  <Video className="w-6 h-6 text-purple-400" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="card-hover">
+            <CardContent className="p-6">
+              <div className="flex items-start justify-between">
+                <div>
+                  <p className="text-sm text-muted-foreground">Completed</p>
+                  <p className="stat-value mt-1">{editorStats.completedTasks}</p>
+                  <p className="text-xs text-muted-foreground mt-1">total</p>
+                </div>
+                <div className="w-12 h-12 rounded-xl bg-emerald-500/10 flex items-center justify-center">
+                  <CheckCircle2 className="w-6 h-6 text-emerald-400" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="card-hover">
+            <CardContent className="p-6">
+              <div className="flex items-start justify-between">
+                <div>
+                  <p className="text-sm text-muted-foreground">This Month</p>
+                  <p className="stat-value mt-1">{editorStats.completedThisMonth}</p>
+                  <p className="text-xs text-muted-foreground mt-1">completed</p>
+                </div>
+                <div className="w-12 h-12 rounded-xl bg-purple-500/10 flex items-center justify-center">
+                  <CalendarCheck className="w-6 h-6 text-purple-400" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="card-hover">
+            <CardContent className="p-6">
+              <div className="flex items-start justify-between">
+                <div>
+                  <p className="text-sm text-muted-foreground">Overdue</p>
+                  <p className="stat-value mt-1">{editorStats.overdueTasks}</p>
+                  <p className="text-xs mt-1">
+                    {editorStats.overdueTasks > 0 ? (
+                      <span className="text-rose-400">needs attention</span>
+                    ) : (
+                      <span className="text-emerald-400">all on track</span>
+                    )}
+                  </p>
+                </div>
+                <div className="w-12 h-12 rounded-xl bg-rose-500/10 flex items-center justify-center">
+                  <Clock className="w-6 h-6 text-rose-400" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* My Tasks Table */}
+        <Card>
+          <CardHeader className="border-b border-border/50">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-lg">My Assigned Tasks</CardTitle>
+              <Button variant="outline" size="sm" onClick={() => navigate('/video-editing')}>
+                View All <ArrowRight className="w-4 h-4 ml-2" />
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent className="p-0">
+            {editorTasks.length === 0 ? (
+              <div className="empty-state py-16">
+                <Video className="empty-state-icon" />
+                <p className="empty-state-title">No tasks assigned</p>
+                <p className="empty-state-description">You don't have any tasks assigned yet.</p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Client</TableHead>
+                      <TableHead>Video Type</TableHead>
+                      <TableHead>Deadline</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>SLA</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {editorTasks.slice(0, 10).map((task) => (
+                      <TableRow key={task.id} className="table-row-hover">
+                        <TableCell className="font-medium">{task.client_name}</TableCell>
+                        <TableCell className="capitalize">{task.video_type?.replace('_', ' ')}</TableCell>
+                        <TableCell>{formatDate(task.delivery_deadline)}</TableCell>
+                        <TableCell>{getStatusBadge(task.status)}</TableCell>
+                        <TableCell>{getEditorSLABadge(task.delivery_deadline, task.status)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  // Manager/Admin Dashboard (Original)
     <div className="space-y-8 animate-fade-in" data-testid="dashboard-page">
       {/* Header */}
       <div className="page-header">
