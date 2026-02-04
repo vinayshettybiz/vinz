@@ -403,9 +403,9 @@ export default function ClientDetailPage() {
                   <CardContent className="p-4">
                     <div className="flex items-center justify-between">
                       <div className="space-y-1">
-                        <p className="font-medium">{task.photos_selected} photos to edit</p>
+                        <p className="font-medium">{photoTaskTypes.find(t => t.value === task.task_name)?.label || task.task_name || 'Photo Task'}</p>
                         <p className="text-sm text-muted-foreground">
-                          Assigned to: {task.assigned_editor_name || 'Unassigned'}
+                          {task.photos_selected} photos • Assigned to: {task.assigned_editor_name || 'Unassigned'}
                         </p>
                       </div>
                       <div className="text-right">
