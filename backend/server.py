@@ -416,6 +416,7 @@ async def import_client(client_data: ClientImport, _: bool = Depends(verify_api_
         # Additional fields from sales dashboard
         "location": client_data.location,
         "sales_status": client_data.status,
+        "payment_pending": client_data.payment_pending if client_data.payment_pending is not None else True,
         "services_offered": [s.model_dump() for s in (client_data.services_offered or [])],
         "events_list": [e.model_dump() for e in (client_data.events_list or [])],
         "allocations": [a.model_dump() for a in (client_data.allocations or [])],
