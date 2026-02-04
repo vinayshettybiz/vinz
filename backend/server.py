@@ -598,15 +598,21 @@ async def create_photo_task(task_data: PhotoTaskCreate, user: dict = Depends(req
     
     task = PhotoTask(**task_data.model_dump())
     
-    # Set default deadline to 30 days from now if not provided
+    # Set default deadline to 25 days from assigned_date or today
+    base_date = datetime.strptime(task.assigned_date, "%Y-%m-%d") if task.assigned_date else datetime.now(timezone.utc)
     if not task.delivery_deadline:
-        task.delivery_deadline = (datetime.now(timezone.utc) + timedelta(days=30)).strftime("%Y-%m-%d")
+        task.delivery_deadline = (base_date + timedelta(days=25)).strftime("%Y-%m-%d")
+    
+    # Set assigned_date to today if editor is assigned but date not provided
+    if task_data.assigned_editor_id and not task.assigned_date:
+        task.assigned_date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     
     if task_data.assigned_editor_id:
         task.start_date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     
     task_dict = task.model_dump()
     task_dict["created_at"] = task_dict["created_at"].isoformat()
+    task_dict["deadline_change_history"] = []  # Initialize empty history
     insert_dict = {**task_dict}
     await db.photo_tasks.insert_one(insert_dict)
     return task_dict
