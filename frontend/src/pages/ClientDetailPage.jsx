@@ -130,7 +130,7 @@ export default function ClientDetailPage() {
       const deadline = new Date(baseDate);
       deadline.setDate(deadline.getDate() + 25);
       const deadlineStr = deadline.toISOString().split('T')[0];
-      const assignedDateStr = photoForm.assigned_date || new Date().toISOString().split('T')[0];
+      const assignedDateStr = photoForm.assigned_date || getTodayDate();
       
       await photoTaskAPI.create({
         client_id: id,
@@ -144,7 +144,7 @@ export default function ClientDetailPage() {
       });
       toast.success('Photo task created');
       setShowPhotoDialog(false);
-      setPhotoForm({ task_name: '', photos_selected: '', assigned_editor_id: '', assigned_date: '' });
+      setPhotoForm({ task_name: '', photos_selected: '', assigned_editor_id: '', assigned_date: getTodayDate() });
       fetchData();
     } catch (error) {
       toast.error('Failed to create photo task');
@@ -156,7 +156,7 @@ export default function ClientDetailPage() {
     try {
       const editor = editors.find(e => e.id === videoForm.assigned_editor_id);
       // Use assigned_date or today as base, then add 60 days for deadline if not provided
-      const assignedDateStr = videoForm.assigned_date || new Date().toISOString().split('T')[0];
+      const assignedDateStr = videoForm.assigned_date || getTodayDate();
       let deadlineStr = videoForm.delivery_deadline;
       if (!deadlineStr) {
         const baseDate = videoForm.assigned_date ? new Date(videoForm.assigned_date) : new Date();
