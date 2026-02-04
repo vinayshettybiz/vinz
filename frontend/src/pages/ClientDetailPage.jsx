@@ -539,9 +539,24 @@ export default function ClientDetailPage() {
                   <CardContent className="p-4">
                     <div className="flex items-center justify-between">
                       <div className="space-y-1">
-                        <p className="font-medium capitalize">{task.video_type.replace('_', ' ')}</p>
+                        <div className="flex items-center gap-2">
+                          <p className="font-medium capitalize">{task.video_type.replace('_', ' ')}</p>
+                          {isManager() && (
+                            <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => openEditDialog('video', task)}>
+                              <Edit className="w-3 h-3" />
+                            </Button>
+                          )}
+                          {task.deadline_change_history?.length > 0 && (
+                            <Button variant="ghost" size="icon" className="h-6 w-6 text-amber-400" onClick={() => openHistoryDialog(task)}>
+                              <History className="w-3 h-3" />
+                            </Button>
+                          )}
+                        </div>
                         <p className="text-sm text-muted-foreground">
                           Editor: {task.assigned_editor_name || 'Unassigned'}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          Assigned: {formatDate(task.assigned_date)} • Deadline: {formatDate(task.delivery_deadline)}
                         </p>
                       </div>
                       <div className="text-right">
