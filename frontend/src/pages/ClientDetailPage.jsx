@@ -270,6 +270,80 @@ export default function ClientDetailPage() {
     setShowHistoryDialog(true);
   };
 
+  // Open video status change dialog
+  const openVideoStatusDialog = (task) => {
+    setVideoStatusTask(task);
+    setNewVideoStatus(task.status);
+    setFinalDuration(task.final_duration_minutes || '');
+    setShowVideoStatusDialog(true);
+  };
+
+  // Handle video status change
+  const handleVideoStatusChange = async () => {
+    if (!videoStatusTask || !newVideoStatus) return;
+    
+    // Check if moving to final_submission and duration is required
+    if (newVideoStatus === 'final_submission' && !finalDuration) {
+      toast.error('Please enter the final video duration');
+      return;
+    }
+
+    try {
+      const updates = { status: newVideoStatus };
+      if (finalDuration) {
+        updates.final_duration_minutes = parseInt(finalDuration);
+      }
+      
+      await videoTaskAPI.update(videoStatusTask.id, updates);
+      toast.success('Video status updated');
+      setShowVideoStatusDialog(false);
+      setVideoStatusTask(null);
+      fetchData();
+    } catch (error) {
+      const msg = error.response?.data?.detail || 'Failed to update status';
+      toast.error(msg);
+    }
+  };
+
+  // Get video SLA badge with pause/resume logic
+  const getVideoSLABadge = (task) => {
+    if (task.status === 'final_submission') {
+      return <Badge className="bg-emerald-500/15 text-emerald-400">Completed</Badge>;
+    }
+    
+    // SLA Met indicator
+    if (task.sla_met) {
+      return (
+        <div className="flex items-center gap-1">
+          <CheckCircle className="w-3 h-3 text-emerald-400" />
+          <Badge className="bg-emerald-500/15 text-emerald-400">SLA Met</Badge>
+        </div>
+      );
+    }
+    
+    // SLA Paused indicator
+    if (task.status === 'awaiting_client_response' || task.status === 'client_correction_awaiting') {
+      return (
+        <div className="flex items-center gap-1">
+          <PauseCircle className="w-3 h-3 text-amber-400" />
+          <Badge className="bg-amber-500/15 text-amber-400">SLA Paused</Badge>
+        </div>
+      );
+    }
+    
+    // Color grade SLA (3 days)
+    if (task.status === 'color_grade_in_progress' && task.color_grade_sla_deadline) {
+      const days = daysRemaining(task.color_grade_sla_deadline);
+      if (days < 0) {
+        return <Badge className="bg-red-500/15 text-red-400">Color SLA Overdue</Badge>;
+      }
+      return <Badge className="bg-blue-500/15 text-blue-400">{days}d Color SLA</Badge>;
+    }
+    
+    // Regular SLA
+    return getSLABadge(task.delivery_deadline, task.status);
+  };
+
   const getSLABadge = (deadline, status) => {
     if (status === 'completed') return <Badge className="bg-emerald-500/15 text-emerald-400">Completed</Badge>;
     const sla = getSLAStatus(deadline);
