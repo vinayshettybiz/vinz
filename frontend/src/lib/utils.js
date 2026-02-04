@@ -104,3 +104,11 @@ export const videoTypes = [
   { value: 'teaser', label: 'Teaser' },
   { value: 'long_film', label: 'Long Film' }
 ];
+
+// Photo task types
+export const photoTaskTypes = [
+  { value: 'traditional_set', label: 'Traditional Set' },
+  { value: 'full_set', label: 'Full Set' },
+  { value: 'correction_set', label: 'Correction Set' },
+  { value: 'extra_set', label: 'Extra Set' }
+];

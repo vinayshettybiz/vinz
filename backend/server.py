@@ -137,6 +137,7 @@ class Client(ClientBase):
 # Photo Task Models
 class PhotoTaskBase(BaseModel):
     client_id: str
+    task_name: str  # traditional_set, full_set, correction_set, extra_set
     total_photos_shot: int
     photos_selected: int
     assigned_editor_id: Optional[str] = None

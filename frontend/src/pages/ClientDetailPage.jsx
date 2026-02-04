@@ -45,7 +45,7 @@ import {
   Users,
   ClipboardList,
 } from 'lucide-react';
-import { formatDate, statusLabels, daysRemaining, getSLAStatus, videoTypes, albumTypes, cn } from '../lib/utils';
+import { formatDate, statusLabels, daysRemaining, getSLAStatus, videoTypes, albumTypes, photoTaskTypes, cn } from '../lib/utils';
 import { toast } from 'sonner';
 
 export default function ClientDetailPage() {
@@ -64,7 +64,7 @@ export default function ClientDetailPage() {
   const [showPhotoDialog, setShowPhotoDialog] = useState(false);
   const [showVideoDialog, setShowVideoDialog] = useState(false);
   const [showAlbumDialog, setShowAlbumDialog] = useState(false);
-  const [photoForm, setPhotoForm] = useState({ photos_selected: '', assigned_editor_id: '' });
+  const [photoForm, setPhotoForm] = useState({ task_name: '', photos_selected: '', assigned_editor_id: '' });
   const [videoForm, setVideoForm] = useState({ video_type: 'film', assigned_editor_id: '', delivery_deadline: '' });
   const [albumForm, setAlbumForm] = useState({ album_type: 'Premium', album_size: '12x36', pages: 40, assigned_designer_id: '' });
 
