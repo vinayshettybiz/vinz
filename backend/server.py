@@ -660,10 +660,6 @@ async def create_video_task(task_data: VideoTaskCreate, user: dict = Depends(req
     if not client:
         raise HTTPException(status_code=404, detail="Client not found")
     
-    # Payment gating - block task creation if payment is pending
-    if client.get("payment_pending", False):
-        raise HTTPException(status_code=403, detail="Cannot create tasks - 90% payment required")
-    
     task = VideoTask(**task_data.model_dump())
     
     if not task.delivery_deadline:
