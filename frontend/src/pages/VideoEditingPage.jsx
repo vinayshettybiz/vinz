@@ -435,7 +435,7 @@ export default function VideoEditingPage() {
                       {/* Expanded Row - Task Details */}
                       {expandedTasks[task.id] && (
                         <TableRow className="bg-secondary/20">
-                          <TableCell colSpan={isManager() ? 9 : 8} className="p-4">
+                          <TableCell colSpan={isManager() ? 10 : 9} className="p-4">
                             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                               <div>
                                 <p className="text-xs text-muted-foreground">Wedding Date</p>
