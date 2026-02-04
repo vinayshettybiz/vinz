@@ -332,6 +332,7 @@ export default function VideoEditingPage() {
                     {isManager() && <TableHead>Assigned To</TableHead>}
                     <TableHead>Deadline</TableHead>
                     <TableHead>Submit Date</TableHead>
+                    <TableHead>Duration</TableHead>
                     <TableHead>Current Status</TableHead>
                     <TableHead>SLA</TableHead>
                     <TableHead>Update Status</TableHead>
@@ -388,6 +389,15 @@ export default function VideoEditingPage() {
                         <TableCell>
                           {task.completed_date ? (
                             <span className="text-sm">{formatDate(task.completed_date)}</span>
+                          ) : (
+                            <span className="text-muted-foreground text-sm">-</span>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          {task.final_duration_minutes ? (
+                            <span className="text-sm font-medium">
+                              {Math.floor(task.final_duration_minutes / 60)}h {task.final_duration_minutes % 60}m
+                            </span>
                           ) : (
                             <span className="text-muted-foreground text-sm">-</span>
                           )}
