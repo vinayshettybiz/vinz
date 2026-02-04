@@ -81,6 +81,12 @@ export default function ClientDetailPage() {
   const [editForm, setEditForm] = useState({ assigned_date: '', delivery_deadline: '', deadline_change_reason: '' });
   const [showHistoryDialog, setShowHistoryDialog] = useState(false);
   const [historyTask, setHistoryTask] = useState(null);
+  
+  // Video status change states
+  const [showVideoStatusDialog, setShowVideoStatusDialog] = useState(false);
+  const [videoStatusTask, setVideoStatusTask] = useState(null);
+  const [newVideoStatus, setNewVideoStatus] = useState('');
+  const [finalDuration, setFinalDuration] = useState('');
 
   useEffect(() => {
     fetchData();
