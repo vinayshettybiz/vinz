@@ -46,8 +46,12 @@ import {
   ClipboardList,
   Edit,
   History,
+  PlayCircle,
+  PauseCircle,
+  CheckCircle,
+  AlertCircle,
 } from 'lucide-react';
-import { formatDate, statusLabels, daysRemaining, getSLAStatus, videoTypes, albumTypes, photoTaskTypes, cn } from '../lib/utils';
+import { formatDate, statusLabels, daysRemaining, getSLAStatus, videoTypes, albumTypes, photoTaskTypes, videoStatusOrder, cn } from '../lib/utils';
 import { toast } from 'sonner';
 import { Textarea } from '../components/ui/textarea';
 
