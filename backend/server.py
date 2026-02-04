@@ -134,6 +134,15 @@ class Client(ClientBase):
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
+# Deadline Change Log Model
+class DeadlineChangeLog(BaseModel):
+    changed_at: str
+    changed_by_id: str
+    changed_by_name: str
+    old_deadline: Optional[str] = None
+    new_deadline: str
+    reason: str
+
 # Photo Task Models
 class PhotoTaskBase(BaseModel):
     client_id: str
@@ -142,6 +151,7 @@ class PhotoTaskBase(BaseModel):
     photos_selected: int
     assigned_editor_id: Optional[str] = None
     assigned_editor_name: Optional[str] = None
+    assigned_date: Optional[str] = None  # Date when editor is assigned, editable
     delivery_deadline: Optional[str] = None
     notes: Optional[str] = None
 
@@ -155,6 +165,7 @@ class PhotoTask(PhotoTaskBase):
     start_date: Optional[str] = None
     completed_date: Optional[str] = None
     revision_count: int = 0
+    deadline_change_history: List[dict] = []  # Log of all deadline changes
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 # Video Task Models
@@ -163,6 +174,7 @@ class VideoTaskBase(BaseModel):
     video_type: str  # film, reel, teaser, long_film
     assigned_editor_id: Optional[str] = None
     assigned_editor_name: Optional[str] = None
+    assigned_date: Optional[str] = None  # Date when editor is assigned, editable
     delivery_deadline: Optional[str] = None
     notes: Optional[str] = None
 
@@ -176,6 +188,7 @@ class VideoTask(VideoTaskBase):
     start_date: Optional[str] = None
     completed_date: Optional[str] = None
     revision_count: int = 0
+    deadline_change_history: List[dict] = []  # Log of all deadline changes
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 # Album Models
