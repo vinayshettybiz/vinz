@@ -201,6 +201,9 @@ export default function ClientDetailPage() {
 
   // Check if client was imported from sales dashboard
   const isImported = !!client.source_id;
+  
+  // Payment gating - block tasks if payment is pending
+  const paymentPending = client.payment_pending === true;
 
   return (
     <div className="space-y-6 animate-fade-in" data-testid="client-detail-page">
