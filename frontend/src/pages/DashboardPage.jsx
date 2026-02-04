@@ -29,10 +29,11 @@ import { formatDate, statusLabels, daysRemaining, getSLAStatus, photoTaskTypes, 
 import { toast } from 'sonner';
 
 export default function DashboardPage() {
-  const { user, isManager } = useAuth();
+  const { user, isManager, isPhotoEditor, isVideoEditor } = useAuth();
   const navigate = useNavigate();
   const [stats, setStats] = useState(null);
   const [overview, setOverview] = useState([]);
+  const [editorTasks, setEditorTasks] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -41,12 +42,22 @@ export default function DashboardPage() {
 
   const fetchDashboardData = async () => {
     try {
-      const [statsRes, overviewRes] = await Promise.all([
-        dashboardAPI.getStats(),
-        dashboardAPI.getOverview(),
-      ]);
-      setStats(statsRes.data);
-      setOverview(overviewRes.data);
+      // For editors, fetch their specific tasks
+      if (isPhotoEditor()) {
+        const tasksRes = await photoTaskAPI.getAll();
+        setEditorTasks(tasksRes.data);
+      } else if (isVideoEditor()) {
+        const tasksRes = await videoTaskAPI.getAll();
+        setEditorTasks(tasksRes.data);
+      } else {
+        // For managers, fetch full dashboard data
+        const [statsRes, overviewRes] = await Promise.all([
+          dashboardAPI.getStats(),
+          dashboardAPI.getOverview(),
+        ]);
+        setStats(statsRes.data);
+        setOverview(overviewRes.data);
+      }
     } catch (error) {
       toast.error('Failed to load dashboard data');
     } finally {
