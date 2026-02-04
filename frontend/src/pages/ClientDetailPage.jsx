@@ -64,7 +64,7 @@ export default function ClientDetailPage() {
   const [showPhotoDialog, setShowPhotoDialog] = useState(false);
   const [showVideoDialog, setShowVideoDialog] = useState(false);
   const [showAlbumDialog, setShowAlbumDialog] = useState(false);
-  const [photoForm, setPhotoForm] = useState({ total_photos_shot: '', photos_selected: '', assigned_editor_id: '', delivery_deadline: '' });
+  const [photoForm, setPhotoForm] = useState({ photos_selected: '', assigned_editor_id: '' });
   const [videoForm, setVideoForm] = useState({ video_type: 'film', assigned_editor_id: '', delivery_deadline: '' });
   const [albumForm, setAlbumForm] = useState({ album_type: 'Premium', album_size: '12x36', pages: 40, assigned_designer_id: '' });
 
