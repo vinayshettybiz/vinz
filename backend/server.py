@@ -184,6 +184,7 @@ VIDEO_STATUSES = [
 class VideoTaskBase(BaseModel):
     client_id: str
     video_type: str  # film, reel, teaser, long_film, highlight
+    expected_duration_minutes: Optional[int] = None  # Expected/target duration for the video
     assigned_editor_id: Optional[str] = None
     assigned_editor_name: Optional[str] = None
     assigned_date: Optional[str] = None  # Date when editor is assigned, editable
