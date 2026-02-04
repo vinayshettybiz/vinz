@@ -709,14 +709,21 @@ async def create_video_task(task_data: VideoTaskCreate, user: dict = Depends(req
     
     task = VideoTask(**task_data.model_dump())
     
+    # Set default deadline to 60 days from assigned_date or today
+    base_date = datetime.strptime(task.assigned_date, "%Y-%m-%d") if task.assigned_date else datetime.now(timezone.utc)
     if not task.delivery_deadline:
-        task.delivery_deadline = (datetime.now(timezone.utc) + timedelta(days=60)).strftime("%Y-%m-%d")
+        task.delivery_deadline = (base_date + timedelta(days=60)).strftime("%Y-%m-%d")
+    
+    # Set assigned_date to today if editor is assigned but date not provided
+    if task_data.assigned_editor_id and not task.assigned_date:
+        task.assigned_date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     
     if task_data.assigned_editor_id:
         task.start_date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     
     task_dict = task.model_dump()
     task_dict["created_at"] = task_dict["created_at"].isoformat()
+    task_dict["deadline_change_history"] = []  # Initialize empty history
     insert_dict = {**task_dict}
     await db.video_tasks.insert_one(insert_dict)
     return task_dict
@@ -731,9 +738,37 @@ async def update_video_task(task_id: str, updates: dict, user: dict = Depends(ge
     
     updates.pop("id", None)
     
+    # Get existing task for deadline change tracking
+    existing = await db.video_tasks.find_one({"id": task_id})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Task not found")
+    
+    # Handle deadline change - require reason
+    if "delivery_deadline" in updates and updates["delivery_deadline"] != existing.get("delivery_deadline"):
+        deadline_change_reason = updates.pop("deadline_change_reason", None)
+        if not deadline_change_reason:
+            raise HTTPException(status_code=400, detail="Reason is required when changing deadline")
+        
+        # Create deadline change log entry
+        change_log = {
+            "changed_at": datetime.now(timezone.utc).isoformat(),
+            "changed_by_id": user["id"],
+            "changed_by_name": user["name"],
+            "old_deadline": existing.get("delivery_deadline"),
+            "new_deadline": updates["delivery_deadline"],
+            "reason": deadline_change_reason
+        }
+        
+        # Append to history
+        history = existing.get("deadline_change_history", [])
+        history.append(change_log)
+        updates["deadline_change_history"] = history
+    
+    # Set assigned_date when editor is assigned if not already set
     if updates.get("assigned_editor_id") and updates.get("assigned_editor_id") != "":
-        existing = await db.video_tasks.find_one({"id": task_id})
-        if existing and not existing.get("start_date"):
+        if not existing.get("assigned_date") and not updates.get("assigned_date"):
+            updates["assigned_date"] = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        if not existing.get("start_date"):
             updates["start_date"] = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     
     if updates.get("status") == "completed":
