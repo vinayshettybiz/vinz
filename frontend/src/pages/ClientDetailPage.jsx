@@ -71,8 +71,12 @@ export default function ClientDetailPage() {
   const [showPhotoDialog, setShowPhotoDialog] = useState(false);
   const [showVideoDialog, setShowVideoDialog] = useState(false);
   const [showAlbumDialog, setShowAlbumDialog] = useState(false);
-  const [photoForm, setPhotoForm] = useState({ task_name: '', photos_selected: '', assigned_editor_id: '', assigned_date: '' });
-  const [videoForm, setVideoForm] = useState({ video_type: 'film', assigned_editor_id: '', assigned_date: '', delivery_deadline: '' });
+  
+  // Get today's date in YYYY-MM-DD format
+  const getTodayDate = () => new Date().toISOString().split('T')[0];
+  
+  const [photoForm, setPhotoForm] = useState({ task_name: '', photos_selected: '', assigned_editor_id: '', assigned_date: getTodayDate() });
+  const [videoForm, setVideoForm] = useState({ video_type: 'film', assigned_editor_id: '', assigned_date: getTodayDate(), delivery_deadline: '' });
   const [albumForm, setAlbumForm] = useState({ album_type: 'Premium', album_size: '12x36', pages: 40, assigned_designer_id: '' });
   
   // Edit task states
