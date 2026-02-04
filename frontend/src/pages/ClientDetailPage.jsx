@@ -537,30 +537,19 @@ export default function ClientDetailPage() {
         <DialogContent>
           <DialogHeader><DialogTitle>Add Photo Task</DialogTitle></DialogHeader>
           <form onSubmit={handleCreatePhotoTask} className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label>Total Photos Shot</Label>
-                <Input
-                  type="number"
-                  value={photoForm.total_photos_shot}
-                  onChange={(e) => setPhotoForm({ ...photoForm, total_photos_shot: e.target.value })}
-                  required
-                  data-testid="photo-total-input"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Photos Selected for Editing</Label>
-                <Input
-                  type="number"
-                  value={photoForm.photos_selected}
-                  onChange={(e) => setPhotoForm({ ...photoForm, photos_selected: e.target.value })}
-                  required
-                  data-testid="photo-selected-input"
-                />
-              </div>
+            <div className="space-y-2">
+              <Label>Photos to Edit</Label>
+              <Input
+                type="number"
+                value={photoForm.photos_selected}
+                onChange={(e) => setPhotoForm({ ...photoForm, photos_selected: e.target.value })}
+                placeholder="Enter number of photos"
+                required
+                data-testid="photo-selected-input"
+              />
             </div>
             <div className="space-y-2">
-              <Label>Assign Photo Editor</Label>
+              <Label>Project Assigned To</Label>
               <Select
                 value={photoForm.assigned_editor_id}
                 onValueChange={(value) => setPhotoForm({ ...photoForm, assigned_editor_id: value })}
@@ -572,15 +561,7 @@ export default function ClientDetailPage() {
                   ))}
                 </SelectContent>
               </Select>
-            </div>
-            <div className="space-y-2">
-              <Label>Delivery Deadline</Label>
-              <Input
-                type="date"
-                value={photoForm.delivery_deadline}
-                onChange={(e) => setPhotoForm({ ...photoForm, delivery_deadline: e.target.value })}
-                data-testid="photo-deadline-input"
-              />
+              <p className="text-xs text-muted-foreground">Deadline: 24 days from assignment</p>
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setShowPhotoDialog(false)}>Cancel</Button>
