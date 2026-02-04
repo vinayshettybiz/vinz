@@ -167,6 +167,7 @@ export default function ClientDetailPage() {
       
       await videoTaskAPI.create({
         video_type: videoForm.video_type,
+        expected_duration_minutes: videoForm.expected_duration_minutes ? parseInt(videoForm.expected_duration_minutes) : null,
         client_id: id,
         assigned_editor_id: videoForm.assigned_editor_id,
         assigned_editor_name: editor?.name,
@@ -175,7 +176,7 @@ export default function ClientDetailPage() {
       });
       toast.success('Video task created');
       setShowVideoDialog(false);
-      setVideoForm({ video_type: 'film', assigned_editor_id: '', assigned_date: getTodayDate(), delivery_deadline: '' });
+      setVideoForm({ video_type: 'film', expected_duration_minutes: '', assigned_editor_id: '', assigned_date: getTodayDate(), delivery_deadline: '' });
       fetchData();
     } catch (error) {
       toast.error('Failed to create video task');
