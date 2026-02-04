@@ -19,8 +19,8 @@ import {
   TableHeader,
   TableRow,
 } from '../components/ui/table';
-import { Camera, Clock, CheckCircle2 } from 'lucide-react';
-import { formatDate, statusLabels, daysRemaining, getSLAStatus, cn } from '../lib/utils';
+import { Camera, Clock, CheckCircle2, CalendarCheck } from 'lucide-react';
+import { formatDate, statusLabels, daysRemaining, getSLAStatus, photoTaskTypes, cn } from '../lib/utils';
 import { toast } from 'sonner';
 
 const photoStatuses = ['not_started', 'in_progress', 'review', 'completed'];
