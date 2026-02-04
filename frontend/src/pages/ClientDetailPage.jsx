@@ -175,7 +175,7 @@ export default function ClientDetailPage() {
       });
       toast.success('Video task created');
       setShowVideoDialog(false);
-      setVideoForm({ video_type: 'film', assigned_editor_id: '', assigned_date: '', delivery_deadline: '' });
+      setVideoForm({ video_type: 'film', assigned_editor_id: '', assigned_date: getTodayDate(), delivery_deadline: '' });
       fetchData();
     } catch (error) {
       toast.error('Failed to create video task');
