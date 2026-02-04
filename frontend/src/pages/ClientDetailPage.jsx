@@ -101,16 +101,22 @@ export default function ClientDetailPage() {
     e.preventDefault();
     try {
       const editor = editors.find(e => e.id === photoForm.assigned_editor_id);
+      // Default deadline: 24 days from today
+      const deadline = new Date();
+      deadline.setDate(deadline.getDate() + 24);
+      const deadlineStr = deadline.toISOString().split('T')[0];
+      
       await photoTaskAPI.create({
-        ...photoForm,
         client_id: id,
-        total_photos_shot: parseInt(photoForm.total_photos_shot),
+        total_photos_shot: parseInt(photoForm.photos_selected), // Same as selected
         photos_selected: parseInt(photoForm.photos_selected),
+        assigned_editor_id: photoForm.assigned_editor_id,
         assigned_editor_name: editor?.name,
+        delivery_deadline: deadlineStr,
       });
       toast.success('Photo task created');
       setShowPhotoDialog(false);
-      setPhotoForm({ total_photos_shot: '', photos_selected: '', assigned_editor_id: '', delivery_deadline: '' });
+      setPhotoForm({ photos_selected: '', assigned_editor_id: '' });
       fetchData();
     } catch (error) {
       toast.error('Failed to create photo task');
