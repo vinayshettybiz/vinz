@@ -198,6 +198,68 @@ export default function ClientDetailPage() {
     }
   };
 
+  // Open edit dialog for a task
+  const openEditDialog = (type, task) => {
+    setEditingTask({ type, task });
+    setEditForm({
+      assigned_date: task.assigned_date || '',
+      delivery_deadline: task.delivery_deadline || '',
+      deadline_change_reason: ''
+    });
+    setShowEditDialog(true);
+  };
+
+  // Handle task update (with deadline change reason)
+  const handleUpdateTask = async (e) => {
+    e.preventDefault();
+    if (!editingTask) return;
+
+    const { type, task } = editingTask;
+    const updates = {};
+
+    // Check if assigned_date changed
+    if (editForm.assigned_date !== (task.assigned_date || '')) {
+      updates.assigned_date = editForm.assigned_date;
+    }
+
+    // Check if deadline changed - require reason
+    if (editForm.delivery_deadline !== (task.delivery_deadline || '')) {
+      if (!editForm.deadline_change_reason.trim()) {
+        toast.error('Please provide a reason for changing the deadline');
+        return;
+      }
+      updates.delivery_deadline = editForm.delivery_deadline;
+      updates.deadline_change_reason = editForm.deadline_change_reason;
+    }
+
+    if (Object.keys(updates).length === 0) {
+      toast.info('No changes to save');
+      setShowEditDialog(false);
+      return;
+    }
+
+    try {
+      if (type === 'photo') {
+        await photoTaskAPI.update(task.id, updates);
+      } else {
+        await videoTaskAPI.update(task.id, updates);
+      }
+      toast.success('Task updated successfully');
+      setShowEditDialog(false);
+      setEditingTask(null);
+      fetchData();
+    } catch (error) {
+      const msg = error.response?.data?.detail || 'Failed to update task';
+      toast.error(msg);
+    }
+  };
+
+  // Open history dialog
+  const openHistoryDialog = (task) => {
+    setHistoryTask(task);
+    setShowHistoryDialog(true);
+  };
+
   const getSLABadge = (deadline, status) => {
     if (status === 'completed') return <Badge className="bg-emerald-500/15 text-emerald-400">Completed</Badge>;
     const sla = getSLAStatus(deadline);
