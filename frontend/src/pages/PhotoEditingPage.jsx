@@ -125,7 +125,7 @@ export default function PhotoEditingPage() {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <Card className="card-hover">
           <CardContent className="p-4 flex items-center gap-4">
             <div className="w-12 h-12 rounded-xl bg-blue-500/10 flex items-center justify-center">
@@ -145,6 +145,17 @@ export default function PhotoEditingPage() {
             <div>
               <p className="text-2xl font-bold">{completedTasks}</p>
               <p className="text-sm text-muted-foreground">Completed</p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card className="card-hover">
+          <CardContent className="p-4 flex items-center gap-4">
+            <div className="w-12 h-12 rounded-xl bg-purple-500/10 flex items-center justify-center">
+              <CalendarCheck className="w-6 h-6 text-purple-400" />
+            </div>
+            <div>
+              <p className="text-2xl font-bold">{completedThisMonth}</p>
+              <p className="text-sm text-muted-foreground">Completed This Month</p>
             </div>
           </CardContent>
         </Card>
