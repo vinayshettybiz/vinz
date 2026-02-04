@@ -1037,6 +1037,94 @@ export default function ClientDetailPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Video Status Change Dialog */}
+      <Dialog open={showVideoStatusDialog} onOpenChange={setShowVideoStatusDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Video className="w-5 h-5" />
+              Update Video Status
+            </DialogTitle>
+            <p className="text-sm text-muted-foreground">
+              {videoStatusTask?.video_type?.replace('_', ' ')} - {videoStatusTask?.assigned_editor_name || 'Unassigned'}
+            </p>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            {/* Current status info */}
+            <div className="p-3 rounded-lg bg-secondary/30 space-y-2">
+              <p className="text-sm"><span className="text-muted-foreground">Current:</span> {statusLabels[videoStatusTask?.status] || videoStatusTask?.status}</p>
+              {videoStatusTask?.correction_count > 0 && (
+                <p className="text-sm text-amber-400">
+                  Corrections used: {videoStatusTask?.correction_count}/2
+                  {videoStatusTask?.correction_blocked && " (MAX REACHED)"}
+                </p>
+              )}
+            </div>
+
+            {/* Status selection */}
+            <div className="space-y-2">
+              <Label>New Status</Label>
+              <Select value={newVideoStatus} onValueChange={setNewVideoStatus}>
+                <SelectTrigger data-testid="video-new-status-select">
+                  <SelectValue placeholder="Select status" />
+                </SelectTrigger>
+                <SelectContent>
+                  {videoStatusOrder.map((status) => (
+                    <SelectItem 
+                      key={status.value} 
+                      value={status.value}
+                      disabled={videoStatusTask?.correction_blocked && status.value === 'correction_in_progress'}
+                    >
+                      <div className="flex items-center gap-2">
+                        {status.label}
+                        {status.slaBehavior === 'starts' && <span className="text-xs text-blue-400">(SLA Starts)</span>}
+                        {status.slaBehavior === 'met' && <span className="text-xs text-emerald-400">(SLA Met)</span>}
+                        {status.slaBehavior === 'paused' && <span className="text-xs text-amber-400">(SLA Paused)</span>}
+                        {status.slaBehavior === 'resumes' && <span className="text-xs text-blue-400">(SLA Resumes)</span>}
+                        {status.slaBehavior === 'color_sla_3days' && <span className="text-xs text-purple-400">(3-day SLA)</span>}
+                      </div>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Duration input - required for final_submission */}
+            {(newVideoStatus === 'final_submission' || newVideoStatus === 'color_grade_in_progress') && (
+              <div className="space-y-2">
+                <Label className={newVideoStatus === 'final_submission' ? 'text-amber-400' : ''}>
+                  Final Video Duration (minutes) {newVideoStatus === 'final_submission' && '*'}
+                </Label>
+                <Input
+                  type="number"
+                  value={finalDuration}
+                  onChange={(e) => setFinalDuration(e.target.value)}
+                  placeholder="e.g., 45 for 45 minutes"
+                  data-testid="video-duration-input"
+                />
+                <p className="text-xs text-muted-foreground">
+                  {finalDuration && `${Math.floor(parseInt(finalDuration) / 60)}h ${parseInt(finalDuration) % 60}m`}
+                </p>
+              </div>
+            )}
+
+            {/* Warning for correction limit */}
+            {videoStatusTask?.correction_blocked && newVideoStatus === 'correction_in_progress' && (
+              <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-red-400 text-sm">
+                <AlertCircle className="w-4 h-4 inline mr-2" />
+                Maximum 2 corrections reached. Admin intervention required for further changes.
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowVideoStatusDialog(false)}>Cancel</Button>
+            <Button onClick={handleVideoStatusChange} data-testid="save-video-status-btn">Update Status</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
