@@ -45,13 +45,21 @@ export const statusLabels = {
   fully_delivered: 'Fully Delivered',
   closed: 'Closed',
   
-  // Photo/Video task status
+  // Photo task status
   not_started: 'Not Started',
   in_progress: 'In Progress',
   review: 'In Review',
   completed: 'Completed',
   
-  // Video specific
+  // Video task status (Strict Workflow)
+  first_draft_sent: 'First Draft Sent',
+  awaiting_client_response: 'Awaiting Client',
+  correction_in_progress: 'Correction In Progress',
+  client_correction_awaiting: 'Client Correction - Awaiting',
+  color_grade_in_progress: 'Color Grade In Progress',
+  final_submission: 'Final Submission',
+  
+  // Legacy video statuses (for backward compatibility)
   rough_cut: 'Rough Cut',
   music_lock: 'Music Lock',
   color_grade: 'Color Grade',
@@ -67,6 +75,18 @@ export const statusLabels = {
   received_from_printer: 'Received',
   delivered: 'Delivered',
 };
+
+// Video task statuses in strict order
+export const videoStatusOrder = [
+  { value: 'not_started', label: 'Not Started' },
+  { value: 'in_progress', label: 'In Progress', slaBehavior: 'starts' },
+  { value: 'first_draft_sent', label: 'First Draft Sent', slaBehavior: 'met' },
+  { value: 'awaiting_client_response', label: 'Awaiting Client Response', slaBehavior: 'paused' },
+  { value: 'correction_in_progress', label: 'Correction In Progress', slaBehavior: 'resumes' },
+  { value: 'client_correction_awaiting', label: 'Client Correction - Awaiting', slaBehavior: 'paused' },
+  { value: 'color_grade_in_progress', label: 'Color Grade In Progress', slaBehavior: 'color_sla_3days' },
+  { value: 'final_submission', label: 'Final Submission', slaBehavior: 'completed' },
+];
 
 // Role display names
 export const roleLabels = {
