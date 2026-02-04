@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { dashboardAPI } from '../lib/api';
+import { dashboardAPI, photoTaskAPI, videoTaskAPI } from '../lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
@@ -23,8 +23,9 @@ import {
   CheckCircle2,
   Clock,
   ArrowRight,
+  CalendarCheck,
 } from 'lucide-react';
-import { formatDate, statusLabels, cn } from '../lib/utils';
+import { formatDate, statusLabels, daysRemaining, getSLAStatus, photoTaskTypes, cn } from '../lib/utils';
 import { toast } from 'sonner';
 
 export default function DashboardPage() {
