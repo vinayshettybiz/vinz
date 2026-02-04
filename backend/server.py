@@ -629,10 +629,37 @@ async def update_photo_task(task_id: str, updates: dict, user: dict = Depends(ge
     
     updates.pop("id", None)
     
-    # Set start date when editor is assigned
+    # Get existing task for deadline change tracking
+    existing = await db.photo_tasks.find_one({"id": task_id})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Task not found")
+    
+    # Handle deadline change - require reason
+    if "delivery_deadline" in updates and updates["delivery_deadline"] != existing.get("delivery_deadline"):
+        deadline_change_reason = updates.pop("deadline_change_reason", None)
+        if not deadline_change_reason:
+            raise HTTPException(status_code=400, detail="Reason is required when changing deadline")
+        
+        # Create deadline change log entry
+        change_log = {
+            "changed_at": datetime.now(timezone.utc).isoformat(),
+            "changed_by_id": user["id"],
+            "changed_by_name": user["name"],
+            "old_deadline": existing.get("delivery_deadline"),
+            "new_deadline": updates["delivery_deadline"],
+            "reason": deadline_change_reason
+        }
+        
+        # Append to history
+        history = existing.get("deadline_change_history", [])
+        history.append(change_log)
+        updates["deadline_change_history"] = history
+    
+    # Set assigned_date when editor is assigned if not already set
     if updates.get("assigned_editor_id") and updates.get("assigned_editor_id") != "":
-        existing = await db.photo_tasks.find_one({"id": task_id})
-        if existing and not existing.get("start_date"):
+        if not existing.get("assigned_date") and not updates.get("assigned_date"):
+            updates["assigned_date"] = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        if not existing.get("start_date"):
             updates["start_date"] = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     
     # Set completed date when status changes to completed
