@@ -1279,7 +1279,8 @@ async def get_dashboard_overview(user: dict = Depends(get_current_user)):
             "video_sla": video_sla,
             "album_status": album_status,
             "hdd_delivered": hdd_delivered,
-            "overall_sla": overall_sla
+            "overall_sla": overall_sla,
+            "project_complete": project_complete
         })
     
     return overview
