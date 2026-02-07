@@ -23,16 +23,24 @@ import { formatDate, statusLabels, daysRemaining, getSLAStatus, albumStatusOrder
 import { toast } from 'sonner';
 
 // Album statuses - single source of truth matching backend
-const albumStatuses = [
+// Designer statuses: up to sent_for_printing (their job ends here)
+const designerStatuses = [
   'not_assigned',
   'in_progress',
   'awaiting_client_feedback',
   'changes_in_progress',
   'approved',
-  'sent_for_printing',
+  'sent_for_printing'
+];
+
+// CRM-only statuses: received and delivered (vendor tracking)
+const crmOnlyStatuses = [
   'received_from_printer',
   'delivered'
 ];
+
+// All statuses for display/filtering
+const albumStatuses = [...designerStatuses, ...crmOnlyStatuses];
 
 export default function AlbumsPage() {
   const { isManager, isAdmin, isAlbumDesigner } = useAuth();
