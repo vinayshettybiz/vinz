@@ -329,7 +329,8 @@ export default function VideoEditingPage() {
                     <TableHead className="w-8"></TableHead>
                     <TableHead>Client</TableHead>
                     <TableHead>Video Type</TableHead>
-                    {isManager() && <TableHead>Assigned To</TableHead>}
+                    <TableHead>Assigned To</TableHead>
+                    <TableHead>Assigned Date</TableHead>
                     <TableHead>Deadline</TableHead>
                     <TableHead>Submit Date</TableHead>
                     <TableHead>Duration</TableHead>
@@ -369,29 +370,12 @@ export default function VideoEditingPage() {
                             )}
                           </div>
                         </TableCell>
-                        {isManager() && (
-                          <TableCell>
-                            <Select
-                              value={task.assigned_editor_id || ''}
-                              onValueChange={(value) => {
-                                const editor = editors.find(e => e.id === value);
-                                handleUpdateTask(task.id, {
-                                  assigned_editor_id: value,
-                                  assigned_editor_name: editor?.name,
-                                });
-                              }}
-                            >
-                              <SelectTrigger className="w-36 h-8" data-testid={`assign-video-editor-${task.id}`}>
-                                <SelectValue placeholder="Assign Editor" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {editors.map((editor) => (
-                                  <SelectItem key={editor.id} value={editor.id}>{editor.name}</SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          </TableCell>
-                        )}
+                        <TableCell>
+                          <span className="text-sm">{task.assigned_editor_name || '-'}</span>
+                        </TableCell>
+                        <TableCell>
+                          <span className="text-sm">{formatDate(task.assigned_date) || '-'}</span>
+                        </TableCell>
                         <TableCell>{formatDate(task.delivery_deadline)}</TableCell>
                         <TableCell>
                           {task.completed_date ? (
