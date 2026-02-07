@@ -64,7 +64,7 @@ const yearOptions = [
 ];
 
 export default function DashboardPage() {
-  const { user, isManager, isPhotoEditor, isVideoEditor } = useAuth();
+  const { user, isManager, isPhotoEditor, isVideoEditor, isAlbumDesigner } = useAuth();
   const navigate = useNavigate();
   const [stats, setStats] = useState(null);
   const [overview, setOverview] = useState([]);
@@ -75,8 +75,18 @@ export default function DashboardPage() {
   const [selectedMonth, setSelectedMonth] = useState('all');
   const [selectedYear, setSelectedYear] = useState('all');
 
+  // Redirect album designers to their albums page
   useEffect(() => {
-    fetchDashboardData();
+    if (isAlbumDesigner()) {
+      navigate('/albums', { replace: true });
+    }
+  }, [isAlbumDesigner, navigate]);
+
+  useEffect(() => {
+    // Don't fetch dashboard data for album designers
+    if (!isAlbumDesigner()) {
+      fetchDashboardData();
+    }
   }, []);
 
   const fetchDashboardData = async () => {
