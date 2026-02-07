@@ -303,12 +303,11 @@ export default function ClientsPage() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="wedding_date">Wedding Date *</Label>
-                <Input
+                <DatePicker
                   id="wedding_date"
-                  type="date"
                   value={formData.wedding_date}
-                  onChange={(e) => setFormData({ ...formData, wedding_date: e.target.value })}
-                  required
+                  onChange={(date) => setFormData({ ...formData, wedding_date: date })}
+                  placeholder="Select wedding date"
                   data-testid="client-wedding-date-input"
                 />
               </div>
