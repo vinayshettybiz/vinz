@@ -603,18 +603,49 @@ export default function DashboardPage() {
       <Card>
         <CardHeader className="border-b border-border/50">
           <div className="flex items-center justify-between">
-            <CardTitle className="text-lg">Post-Production Overview</CardTitle>
-            {isManager() && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => navigate('/clients')}
-                data-testid="view-all-clients-btn"
-              >
-                View All Clients
-                <ArrowRight className="w-4 h-4 ml-2" />
-              </Button>
-            )}
+            <div className="flex items-center gap-4">
+              <CardTitle className="text-lg">Post-Production Overview</CardTitle>
+              <Badge variant="secondary" className="text-xs">
+                {filteredOverview.length} projects
+              </Badge>
+            </div>
+            <div className="flex items-center gap-2">
+              {/* Month Filter */}
+              <div className="flex items-center gap-2">
+                <Filter className="w-4 h-4 text-muted-foreground" />
+                <Select value={selectedMonth} onValueChange={setSelectedMonth}>
+                  <SelectTrigger className="w-32 h-8" data-testid="month-filter">
+                    <SelectValue placeholder="Month" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {monthOptions.map((month) => (
+                      <SelectItem key={month.value} value={month.value}>{month.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Select value={selectedYear} onValueChange={setSelectedYear}>
+                  <SelectTrigger className="w-28 h-8" data-testid="year-filter">
+                    <SelectValue placeholder="Year" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {yearOptions.map((year) => (
+                      <SelectItem key={year.value} value={year.value}>{year.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              {isManager() && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => navigate('/clients')}
+                  data-testid="view-all-clients-btn"
+                >
+                  View All Clients
+                  <ArrowRight className="w-4 h-4 ml-2" />
+                </Button>
+              )}
+            </div>
           </div>
         </CardHeader>
         <CardContent className="p-0">
