@@ -688,10 +688,10 @@ export default function DashboardPage() {
                   <TableRow>
                     <TableHead>Client</TableHead>
                     <TableHead>Event Date</TableHead>
-                    <TableHead>Pending</TableHead>
-                    <TableHead>Photo</TableHead>
-                    <TableHead>Video</TableHead>
-                    <TableHead>Album</TableHead>
+                    <TableHead>Deliverables Pending</TableHead>
+                    <TableHead>Photo Status</TableHead>
+                    <TableHead>Video Status</TableHead>
+                    <TableHead>Album Status</TableHead>
                     <TableHead>HDD</TableHead>
                     <TableHead>SLA</TableHead>
                   </TableRow>
@@ -710,13 +710,15 @@ export default function DashboardPage() {
                         {item.deliverables_pending.length > 0 ? (
                           <div className="flex flex-wrap gap-1">
                             {item.deliverables_pending.map((d) => (
-                              <Badge key={d} variant="outline" className="text-xs">
+                              <Badge key={d} variant="destructive" className="text-xs">
                                 {d}
                               </Badge>
                             ))}
                           </div>
                         ) : (
-                          <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                          <Badge variant="default" className="bg-emerald-500 text-xs">
+                            All Done
+                          </Badge>
                         )}
                       </TableCell>
                       <TableCell>
