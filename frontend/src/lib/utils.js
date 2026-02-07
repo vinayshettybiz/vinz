@@ -65,16 +65,33 @@ export const statusLabels = {
   color_grade: 'Color Grade',
   final_export: 'Final Export',
   
-  // Album status
+  // Album status (New workflow)
+  not_assigned: 'Not Assigned',
+  awaiting_client_feedback: 'Awaiting Client Feedback',
+  changes_in_progress: 'Changes In Progress',
+  approved: 'Approved',
+  sent_for_printing: 'Sent for Printing',
+  received_from_printer: 'Received from Printer',
+  delivered: 'Delivered',
+  
+  // Legacy album statuses
   client_selection_pending: 'Selection Pending',
   designing: 'Designing',
   client_review: 'Client Review',
   changes_requested: 'Changes Requested',
-  approved: 'Approved',
-  sent_for_printing: 'Sent for Printing',
-  received_from_printer: 'Received',
-  delivered: 'Delivered',
 };
+
+// Album statuses in strict order
+export const albumStatusOrder = [
+  { value: 'not_assigned', label: 'Not Assigned' },
+  { value: 'in_progress', label: 'In Progress', slaBehavior: 'starts' },
+  { value: 'awaiting_client_feedback', label: 'Awaiting Client Feedback', slaBehavior: 'paused' },
+  { value: 'changes_in_progress', label: 'Changes In Progress', slaBehavior: 'resumes' },
+  { value: 'approved', label: 'Approved' },
+  { value: 'sent_for_printing', label: 'Sent for Printing' },
+  { value: 'received_from_printer', label: 'Received from Printer' },
+  { value: 'delivered', label: 'Delivered', slaBehavior: 'completed' },
+];
 
 // Video task statuses in strict order
 export const videoStatusOrder = [
