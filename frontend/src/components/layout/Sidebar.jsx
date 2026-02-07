@@ -30,12 +30,14 @@ const Sidebar = () => {
   const getNavItems = () => {
     const items = [];
 
-    // Dashboard - everyone
-    items.push({
-      icon: LayoutDashboard,
-      label: 'Dashboard',
-      path: '/dashboard',
-    });
+    // Dashboard - everyone except album designers (they go directly to Albums)
+    if (!isAlbumDesigner()) {
+      items.push({
+        icon: LayoutDashboard,
+        label: 'Dashboard',
+        path: '/dashboard',
+      });
+    }
 
     // Clients - admin and manager
     if (isAdmin() || isManager()) {
