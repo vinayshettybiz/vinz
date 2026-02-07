@@ -6,6 +6,13 @@ import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card'
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../components/ui/select';
+import {
   Table,
   TableBody,
   TableCell,
@@ -24,9 +31,37 @@ import {
   Clock,
   ArrowRight,
   CalendarCheck,
+  Filter,
 } from 'lucide-react';
 import { formatDate, statusLabels, daysRemaining, getSLAStatus, photoTaskTypes, cn } from '../lib/utils';
 import { toast } from 'sonner';
+
+// Month options for filter
+const monthOptions = [
+  { value: 'all', label: 'All Months' },
+  { value: '01', label: 'January' },
+  { value: '02', label: 'February' },
+  { value: '03', label: 'March' },
+  { value: '04', label: 'April' },
+  { value: '05', label: 'May' },
+  { value: '06', label: 'June' },
+  { value: '07', label: 'July' },
+  { value: '08', label: 'August' },
+  { value: '09', label: 'September' },
+  { value: '10', label: 'October' },
+  { value: '11', label: 'November' },
+  { value: '12', label: 'December' },
+];
+
+// Year options (current year and next 2 years)
+const currentYear = new Date().getFullYear();
+const yearOptions = [
+  { value: 'all', label: 'All Years' },
+  { value: String(currentYear - 1), label: String(currentYear - 1) },
+  { value: String(currentYear), label: String(currentYear) },
+  { value: String(currentYear + 1), label: String(currentYear + 1) },
+  { value: String(currentYear + 2), label: String(currentYear + 2) },
+];
 
 export default function DashboardPage() {
   const { user, isManager, isPhotoEditor, isVideoEditor } = useAuth();
@@ -35,6 +70,10 @@ export default function DashboardPage() {
   const [overview, setOverview] = useState([]);
   const [editorTasks, setEditorTasks] = useState([]);
   const [loading, setLoading] = useState(true);
+  
+  // Month/Year filter state
+  const [selectedMonth, setSelectedMonth] = useState('all');
+  const [selectedYear, setSelectedYear] = useState('all');
 
   useEffect(() => {
     fetchDashboardData();
