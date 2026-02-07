@@ -888,20 +888,20 @@ export default function ClientDetailPage() {
             </div>
             <div className="space-y-2">
               <Label>Assigned Date</Label>
-              <Input
-                type="date"
+              <DatePicker
                 value={videoForm.assigned_date}
-                onChange={(e) => setVideoForm({ ...videoForm, assigned_date: e.target.value })}
+                onChange={(date) => setVideoForm({ ...videoForm, assigned_date: date })}
+                placeholder="Select assigned date"
                 data-testid="video-assigned-date-input"
               />
               <p className="text-xs text-muted-foreground">Default: Today</p>
             </div>
             <div className="space-y-2">
               <Label>Delivery Deadline</Label>
-              <Input
-                type="date"
+              <DatePicker
                 value={videoForm.delivery_deadline}
-                onChange={(e) => setVideoForm({ ...videoForm, delivery_deadline: e.target.value })}
+                onChange={(date) => setVideoForm({ ...videoForm, delivery_deadline: date })}
+                placeholder="Select deadline"
                 data-testid="video-deadline-input"
               />
               <p className="text-xs text-muted-foreground">Default: 60 days from assigned date</p>
