@@ -1125,9 +1125,9 @@ async def get_dashboard_stats(user: dict = Depends(get_current_user)):
     video_pending = sum(1 for t in video_tasks if t["status"] != "completed")
     video_overdue = sum(1 for t in video_tasks if t["status"] != "completed" and t.get("delivery_deadline") and t["delivery_deadline"] < today)
     
-    # Album stats
+    # Album stats - "delivered" means complete for albums
     albums = await db.albums.find({}, {"_id": 0}).to_list(1000)
-    albums_pending = sum(1 for a in albums if a["status"] != "completed")
+    albums_pending = sum(1 for a in albums if a["status"] != "delivered")
     
     # HDD stats
     hdd_records = await db.hdd_records.find({}, {"_id": 0}).to_list(1000)
