@@ -942,21 +942,96 @@ async def create_album(album_data: AlbumCreate, user: dict = Depends(require_rol
         raise HTTPException(status_code=404, detail="Client not found")
     
     album = Album(**album_data.model_dump())
+    
+    # Set default deadline to 10 days from assigned_date or today
+    base_date = datetime.strptime(album.assigned_date, "%Y-%m-%d") if album.assigned_date else datetime.now(timezone.utc)
+    if not album.delivery_deadline:
+        album.delivery_deadline = (base_date + timedelta(days=10)).strftime("%Y-%m-%d")
+    
+    # Set assigned_date to today if designer is assigned but date not provided
+    if album_data.assigned_designer_id and not album.assigned_date:
+        album.assigned_date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    
     album_dict = album.model_dump()
     album_dict["created_at"] = album_dict["created_at"].isoformat()
+    album_dict["deadline_change_history"] = []
     insert_dict = {**album_dict}
     await db.albums.insert_one(insert_dict)
     return album_dict
 
 @api_router.put("/albums/{album_id}")
 async def update_album(album_id: str, updates: dict, user: dict = Depends(get_current_user)):
+    # Get existing album
+    existing = await db.albums.find_one({"id": album_id})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Album not found")
+    
+    # Album designers can only update status of their albums
     if user["role"] == "album_designer":
-        album = await db.albums.find_one({"id": album_id})
-        if not album or album.get("assigned_designer_id") != user["id"]:
+        if existing.get("assigned_designer_id") != user["id"]:
             raise HTTPException(status_code=403, detail="Not authorized")
-        updates = {"status": updates.get("status")} if "status" in updates else {}
+        allowed_updates = {}
+        if "status" in updates:
+            allowed_updates["status"] = updates["status"]
+        updates = allowed_updates
     
     updates.pop("id", None)
+    old_status = existing.get("status")
+    new_status = updates.get("status")
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    
+    # Validate status transition
+    if new_status and new_status != old_status:
+        if new_status not in ALBUM_STATUSES:
+            raise HTTPException(status_code=400, detail=f"Invalid status. Must be one of: {ALBUM_STATUSES}")
+        
+        # SLA Logic
+        # Start SLA when moving to in_progress
+        if new_status == "in_progress" and not existing.get("sla_start_date"):
+            updates["sla_start_date"] = today
+        
+        # SLA PAUSED when awaiting client feedback
+        if new_status == "awaiting_client_feedback":
+            if not existing.get("sla_paused_at"):
+                updates["sla_paused_at"] = today
+        
+        # SLA RESUMES when changes_in_progress
+        if new_status == "changes_in_progress" and existing.get("sla_paused_at"):
+            paused_at = existing.get("sla_paused_at")
+            if paused_at:
+                paused_days = (datetime.strptime(today, "%Y-%m-%d") - datetime.strptime(paused_at, "%Y-%m-%d")).days
+                total_paused = existing.get("sla_total_paused_days", 0) + paused_days
+                updates["sla_total_paused_days"] = total_paused
+            updates["sla_paused_at"] = None
+            updates["revision_count"] = existing.get("revision_count", 0) + 1
+        
+        # Set completed_date when delivered
+        if new_status == "delivered":
+            updates["completed_date"] = today
+    
+    # Handle deadline change - require reason
+    if "delivery_deadline" in updates and updates["delivery_deadline"] != existing.get("delivery_deadline"):
+        deadline_change_reason = updates.pop("deadline_change_reason", None)
+        if not deadline_change_reason:
+            raise HTTPException(status_code=400, detail="Reason is required when changing deadline")
+        
+        change_log = {
+            "changed_at": datetime.now(timezone.utc).isoformat(),
+            "changed_by_id": user["id"],
+            "changed_by_name": user["name"],
+            "old_deadline": existing.get("delivery_deadline"),
+            "new_deadline": updates["delivery_deadline"],
+            "reason": deadline_change_reason
+        }
+        history = existing.get("deadline_change_history", [])
+        history.append(change_log)
+        updates["deadline_change_history"] = history
+    
+    # Set assigned_date when designer is assigned if not already set
+    if updates.get("assigned_designer_id") and updates.get("assigned_designer_id") != "":
+        if not existing.get("assigned_date") and not updates.get("assigned_date"):
+            updates["assigned_date"] = today
+    
     result = await db.albums.update_one({"id": album_id}, {"$set": updates})
     if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Album not found")
