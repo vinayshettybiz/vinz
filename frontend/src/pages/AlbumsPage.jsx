@@ -317,18 +317,19 @@ export default function AlbumsPage() {
                       </TableCell>
                       <TableCell>{getAlbumSLABadge(album)}</TableCell>
                       <TableCell>
+                        {/* Design Status - Designer can update up to sent_for_printing */}
                         <Select
                           value={album.status}
                           onValueChange={(value) => handleUpdateAlbum(album.id, { status: value })}
-                          disabled={album.status === 'delivered'}
+                          disabled={['received_from_printer', 'delivered'].includes(album.status)}
                         >
-                          <SelectTrigger className="w-44 h-8" data-testid={`update-album-status-${album.id}`}>
+                          <SelectTrigger className="w-40 h-8" data-testid={`update-album-status-${album.id}`}>
                             <SelectValue>
                               {statusLabels[album.status] || album.status}
                             </SelectValue>
                           </SelectTrigger>
                           <SelectContent>
-                            {albumStatuses.map((status) => (
+                            {designerStatuses.map((status) => (
                               <SelectItem key={status} value={status}>
                                 {statusLabels[status] || status}
                               </SelectItem>
@@ -336,6 +337,31 @@ export default function AlbumsPage() {
                           </SelectContent>
                         </Select>
                       </TableCell>
+                      {canManage && (
+                        <TableCell>
+                          {/* Delivery Status - Only CRM can update (received/delivered) */}
+                          {['sent_for_printing', 'received_from_printer', 'delivered'].includes(album.status) ? (
+                            <Select
+                              value={album.status}
+                              onValueChange={(value) => handleUpdateAlbum(album.id, { status: value })}
+                              disabled={album.status === 'delivered'}
+                            >
+                              <SelectTrigger className="w-40 h-8" data-testid={`delivery-status-${album.id}`}>
+                                <SelectValue>
+                                  {album.status === 'sent_for_printing' ? 'Pending' : (statusLabels[album.status] || album.status)}
+                                </SelectValue>
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="sent_for_printing">Pending</SelectItem>
+                                <SelectItem value="received_from_printer">Received from Printer</SelectItem>
+                                <SelectItem value="delivered">Delivered</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          ) : (
+                            <span className="text-muted-foreground text-sm">-</span>
+                          )}
+                        </TableCell>
+                      )}
                     </TableRow>
                   ))}
                 </TableBody>
