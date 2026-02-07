@@ -822,10 +822,10 @@ export default function ClientDetailPage() {
             </div>
             <div className="space-y-2">
               <Label>Assigned Date</Label>
-              <Input
-                type="date"
+              <DatePicker
                 value={photoForm.assigned_date}
-                onChange={(e) => setPhotoForm({ ...photoForm, assigned_date: e.target.value })}
+                onChange={(date) => setPhotoForm({ ...photoForm, assigned_date: date })}
+                placeholder="Select assigned date"
                 data-testid="photo-assigned-date-input"
               />
               <p className="text-xs text-muted-foreground">Default: Today. Deadline: 25 days from assigned date</p>
