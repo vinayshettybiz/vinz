@@ -18,24 +18,24 @@ import {
   TableHeader,
   TableRow,
 } from '../components/ui/table';
-import { BookOpen, CheckCircle2, Clock } from 'lucide-react';
-import { formatDate, statusLabels, cn } from '../lib/utils';
+import { BookOpen, Clock, CheckCircle2, CalendarCheck, PauseCircle } from 'lucide-react';
+import { formatDate, statusLabels, daysRemaining, getSLAStatus, albumStatusOrder, cn } from '../lib/utils';
 import { toast } from 'sonner';
 
+// Album statuses - single source of truth matching backend
 const albumStatuses = [
-  'client_selection_pending',
-  'designing',
-  'client_review',
-  'changes_requested',
+  'not_assigned',
+  'in_progress',
+  'awaiting_client_feedback',
+  'changes_in_progress',
   'approved',
   'sent_for_printing',
   'received_from_printer',
-  'delivered',
-  'completed',
+  'delivered'
 ];
 
 export default function AlbumsPage() {
-  const { isManager, isAlbumDesigner } = useAuth();
+  const { isManager, isAdmin, isAlbumDesigner } = useAuth();
   const [albums, setAlbums] = useState([]);
   const [designers, setDesigners] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -66,18 +66,78 @@ export default function AlbumsPage() {
       toast.success('Album updated');
       fetchData();
     } catch (error) {
-      toast.error('Failed to update album');
+      const msg = error.response?.data?.detail || 'Failed to update album';
+      toast.error(msg);
     }
+  };
+
+  // Get SLA badge with pause logic
+  const getAlbumSLABadge = (album) => {
+    if (album.status === 'delivered') {
+      return <Badge className="bg-emerald-500/15 text-emerald-400">Completed</Badge>;
+    }
+    
+    if (album.status === 'not_assigned') {
+      return <span className="text-muted-foreground text-xs">-</span>;
+    }
+    
+    // SLA Paused indicator
+    if (album.status === 'awaiting_client_feedback') {
+      return (
+        <div className="flex items-center gap-1">
+          <PauseCircle className="w-3 h-3 text-amber-400" />
+          <Badge className="bg-amber-500/15 text-amber-400">SLA Paused</Badge>
+        </div>
+      );
+    }
+    
+    // Regular SLA
+    const deadline = album.delivery_deadline;
+    if (!deadline) return null;
+    
+    const days = daysRemaining(deadline);
+    if (days === null) return null;
+    
+    const sla = getSLAStatus(deadline);
+    const config = {
+      green: { className: 'sla-green', icon: CheckCircle2 },
+      yellow: { className: 'sla-yellow', icon: Clock },
+      red: { className: 'sla-red', icon: Clock },
+    };
+    const { className, icon: Icon } = config[sla];
+    return (
+      <span className={cn('sla-badge', className)}>
+        <Icon className="w-3 h-3" />
+        {days >= 0 ? `${days}d left` : `${Math.abs(days)}d overdue`}
+      </span>
+    );
   };
 
   const filteredAlbums = albums.filter(album => {
     if (filter === 'all') return true;
+    if (filter === 'overdue') {
+      return getSLAStatus(album.delivery_deadline) === 'red' && album.status !== 'delivered';
+    }
     return album.status === filter;
   });
 
+  // Stats
   const totalAlbums = albums.length;
-  const completedAlbums = albums.filter(a => a.status === 'completed').length;
-  const pendingAlbums = albums.filter(a => a.status === 'client_selection_pending').length;
+  const completedAlbums = albums.filter(a => a.status === 'delivered').length;
+  const inProgressAlbums = albums.filter(a => !['not_assigned', 'delivered'].includes(a.status)).length;
+  const overdue = albums.filter(a => getSLAStatus(a.delivery_deadline) === 'red' && a.status !== 'delivered').length;
+  
+  // Completed this month
+  const now = new Date();
+  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  const completedThisMonth = albums.filter(a => {
+    if (a.status !== 'delivered' || !a.completed_date) return false;
+    const completedDate = new Date(a.completed_date);
+    return completedDate >= startOfMonth;
+  }).length;
+
+  // Check if user can manage (admin or manager)
+  const canManage = isAdmin() || isManager();
 
   if (loading) {
     return (
@@ -90,14 +150,14 @@ export default function AlbumsPage() {
   return (
     <div className="space-y-6 animate-fade-in" data-testid="albums-page">
       <div className="page-header">
-        <h1 className="page-title">Albums</h1>
+        <h1 className="page-title">Album Design</h1>
         <p className="page-description">
-          {isAlbumDesigner() ? 'Your assigned album designs' : 'Manage all album orders'}
+          {isAlbumDesigner() ? 'Your assigned album design tasks' : 'Manage all album design tasks'}
         </p>
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <Card className="card-hover">
           <CardContent className="p-4 flex items-center gap-4">
             <div className="w-12 h-12 rounded-xl bg-amber-500/10 flex items-center justify-center">
@@ -111,23 +171,34 @@ export default function AlbumsPage() {
         </Card>
         <Card className="card-hover">
           <CardContent className="p-4 flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-emerald-500/10 flex items-center justify-center">
-              <CheckCircle2 className="w-6 h-6 text-emerald-400" />
+            <div className="w-12 h-12 rounded-xl bg-blue-500/10 flex items-center justify-center">
+              <Clock className="w-6 h-6 text-blue-400" />
             </div>
             <div>
-              <p className="text-2xl font-bold">{completedAlbums}</p>
-              <p className="text-sm text-muted-foreground">Completed</p>
+              <p className="text-2xl font-bold">{inProgressAlbums}</p>
+              <p className="text-sm text-muted-foreground">In Progress</p>
             </div>
           </CardContent>
         </Card>
         <Card className="card-hover">
           <CardContent className="p-4 flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-blue-500/10 flex items-center justify-center">
-              <Clock className="w-6 h-6 text-blue-400" />
+            <div className="w-12 h-12 rounded-xl bg-emerald-500/10 flex items-center justify-center">
+              <CalendarCheck className="w-6 h-6 text-emerald-400" />
             </div>
             <div>
-              <p className="text-2xl font-bold">{pendingAlbums}</p>
-              <p className="text-sm text-muted-foreground">Awaiting Selection</p>
+              <p className="text-2xl font-bold">{completedThisMonth}</p>
+              <p className="text-sm text-muted-foreground">Completed This Month</p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card className="card-hover">
+          <CardContent className="p-4 flex items-center gap-4">
+            <div className="w-12 h-12 rounded-xl bg-rose-500/10 flex items-center justify-center">
+              <Clock className="w-6 h-6 text-rose-400" />
+            </div>
+            <div>
+              <p className="text-2xl font-bold">{overdue}</p>
+              <p className="text-sm text-muted-foreground">Overdue</p>
             </div>
           </CardContent>
         </Card>
@@ -141,9 +212,15 @@ export default function AlbumsPage() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Albums</SelectItem>
-            {albumStatuses.map((status) => (
-              <SelectItem key={status} value={status}>{statusLabels[status]}</SelectItem>
-            ))}
+            <SelectItem value="not_assigned">Not Assigned</SelectItem>
+            <SelectItem value="in_progress">In Progress</SelectItem>
+            <SelectItem value="awaiting_client_feedback">Awaiting Client</SelectItem>
+            <SelectItem value="changes_in_progress">Changes In Progress</SelectItem>
+            <SelectItem value="approved">Approved</SelectItem>
+            <SelectItem value="sent_for_printing">Sent for Printing</SelectItem>
+            <SelectItem value="received_from_printer">Received from Printer</SelectItem>
+            <SelectItem value="delivered">Delivered</SelectItem>
+            <SelectItem value="overdue">Overdue</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -156,7 +233,7 @@ export default function AlbumsPage() {
               <BookOpen className="empty-state-icon" />
               <p className="empty-state-title">No albums found</p>
               <p className="empty-state-description">
-                {filter !== 'all' ? 'Try a different filter' : 'No albums yet'}
+                {filter !== 'all' ? 'Try a different filter' : 'No album design tasks yet'}
               </p>
             </div>
           ) : (
@@ -165,27 +242,31 @@ export default function AlbumsPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Client</TableHead>
-                    <TableHead>Wedding Date</TableHead>
-                    <TableHead>Type</TableHead>
-                    <TableHead>Size</TableHead>
-                    <TableHead>Pages</TableHead>
-                    <TableHead>Designer</TableHead>
+                    <TableHead>Album Type</TableHead>
+                    <TableHead>Size / Pages</TableHead>
+                    <TableHead>Assigned To</TableHead>
+                    <TableHead>Assigned Date</TableHead>
+                    <TableHead>Deadline</TableHead>
+                    <TableHead>Submit Date</TableHead>
+                    <TableHead>SLA</TableHead>
                     <TableHead>Status</TableHead>
-                    {(isManager() || isAlbumDesigner()) && <TableHead>Actions</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filteredAlbums.map((album) => (
-                    <TableRow key={album.id} className="table-row-hover" data-testid={`album-${album.id}`}>
+                    <TableRow key={album.id} className="table-row-hover" data-testid={`album-row-${album.id}`}>
                       <TableCell className="font-medium">{album.client_name}</TableCell>
-                      <TableCell>{formatDate(album.wedding_date)}</TableCell>
                       <TableCell>
-                        <Badge variant="secondary">{album.album_type}</Badge>
+                        <Badge variant="secondary" className="capitalize">
+                          {album.album_type?.replace('_', ' ')}
+                        </Badge>
                       </TableCell>
-                      <TableCell>{album.album_size}</TableCell>
-                      <TableCell>{album.pages}</TableCell>
                       <TableCell>
-                        {isManager() ? (
+                        <span className="text-sm">{album.album_size}</span>
+                        <span className="text-xs text-muted-foreground"> / {album.pages} pages</span>
+                      </TableCell>
+                      <TableCell>
+                        {canManage ? (
                           <Select
                             value={album.assigned_designer_id || ''}
                             onValueChange={(value) => {
@@ -206,31 +287,41 @@ export default function AlbumsPage() {
                             </SelectContent>
                           </Select>
                         ) : (
-                          album.assigned_designer_name || '-'
+                          <span className="text-sm">{album.assigned_designer_name || '-'}</span>
                         )}
                       </TableCell>
                       <TableCell>
-                        <Badge variant="outline" className="text-xs">
-                          {statusLabels[album.status]}
-                        </Badge>
+                        <span className="text-sm">{formatDate(album.assigned_date) || '-'}</span>
                       </TableCell>
-                      {(isManager() || isAlbumDesigner()) && (
-                        <TableCell>
-                          <Select
-                            value={album.status}
-                            onValueChange={(value) => handleUpdateAlbum(album.id, { status: value })}
-                          >
-                            <SelectTrigger className="w-40 h-8" data-testid={`update-album-status-${album.id}`}>
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {albumStatuses.map((status) => (
-                                <SelectItem key={status} value={status}>{statusLabels[status]}</SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </TableCell>
-                      )}
+                      <TableCell>{formatDate(album.delivery_deadline) || '-'}</TableCell>
+                      <TableCell>
+                        {album.completed_date ? (
+                          <span className="text-sm">{formatDate(album.completed_date)}</span>
+                        ) : (
+                          <span className="text-muted-foreground text-sm">-</span>
+                        )}
+                      </TableCell>
+                      <TableCell>{getAlbumSLABadge(album)}</TableCell>
+                      <TableCell>
+                        <Select
+                          value={album.status}
+                          onValueChange={(value) => handleUpdateAlbum(album.id, { status: value })}
+                          disabled={album.status === 'delivered'}
+                        >
+                          <SelectTrigger className="w-44 h-8" data-testid={`update-album-status-${album.id}`}>
+                            <SelectValue>
+                              {statusLabels[album.status] || album.status}
+                            </SelectValue>
+                          </SelectTrigger>
+                          <SelectContent>
+                            {albumStatuses.map((status) => (
+                              <SelectItem key={status} value={status}>
+                                {statusLabels[status] || status}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
