@@ -133,6 +133,30 @@ export default function DashboardPage() {
     return type ? type.label : taskName || '-';
   };
 
+  // Filter projects by event/wedding date month and year
+  const filterProjectsByDate = (projects) => {
+    if (selectedMonth === 'all' && selectedYear === 'all') {
+      return projects;
+    }
+    
+    return projects.filter(project => {
+      const weddingDate = project.wedding_date;
+      if (!weddingDate) return false;
+      
+      const date = new Date(weddingDate);
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const year = String(date.getFullYear());
+      
+      const monthMatch = selectedMonth === 'all' || month === selectedMonth;
+      const yearMatch = selectedYear === 'all' || year === selectedYear;
+      
+      return monthMatch && yearMatch;
+    });
+  };
+
+  // Get filtered overview
+  const filteredOverview = filterProjectsByDate(overview);
+
   // Calculate editor-specific stats
   const getEditorStats = () => {
     const now = new Date();
