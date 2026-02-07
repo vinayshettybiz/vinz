@@ -771,6 +771,18 @@ export default function DashboardPage() {
                         )}
                       </TableCell>
                       <TableCell>{getSLABadge(item.overall_sla)}</TableCell>
+                      <TableCell>
+                        {item.project_complete ? (
+                          <Badge className="bg-emerald-500 text-white text-xs">
+                            <CheckCircle2 className="w-3 h-3 mr-1" />
+                            COMPLETE
+                          </Badge>
+                        ) : (
+                          <Badge variant="secondary" className="text-xs">
+                            In Progress
+                          </Badge>
+                        )}
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
