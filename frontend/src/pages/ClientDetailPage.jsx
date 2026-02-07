@@ -54,6 +54,7 @@ import {
 import { formatDate, statusLabels, daysRemaining, getSLAStatus, videoTypes, albumTypes, photoTaskTypes, videoStatusOrder, cn } from '../lib/utils';
 import { toast } from 'sonner';
 import { Textarea } from '../components/ui/textarea';
+import { DatePicker } from '../components/ui/date-picker';
 
 export default function ClientDetailPage() {
   const { id } = useParams();
