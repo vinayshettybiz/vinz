@@ -72,9 +72,11 @@ export default function AlbumsPage() {
   };
 
   // Get SLA badge with pause logic
+  // SLA is MET when status reaches "sent_for_printing" (designer's job done)
   const getAlbumSLABadge = (album) => {
-    if (album.status === 'delivered') {
-      return <Badge className="bg-emerald-500/15 text-emerald-400">Completed</Badge>;
+    // SLA completed when sent for printing or beyond (designer's responsibility ends)
+    if (['sent_for_printing', 'received_from_printer', 'delivered'].includes(album.status)) {
+      return <Badge className="bg-emerald-500/15 text-emerald-400">SLA Met</Badge>;
     }
     
     if (album.status === 'not_assigned') {
@@ -91,7 +93,7 @@ export default function AlbumsPage() {
       );
     }
     
-    // Regular SLA
+    // Regular SLA countdown
     const deadline = album.delivery_deadline;
     if (!deadline) return null;
     
@@ -113,19 +115,22 @@ export default function AlbumsPage() {
     );
   };
 
+  // Check if SLA is still active (not yet sent for printing)
+  const isSLAActive = (status) => !['sent_for_printing', 'received_from_printer', 'delivered'].includes(status);
+
   const filteredAlbums = albums.filter(album => {
     if (filter === 'all') return true;
     if (filter === 'overdue') {
-      return getSLAStatus(album.delivery_deadline) === 'red' && album.status !== 'delivered';
+      return getSLAStatus(album.delivery_deadline) === 'red' && isSLAActive(album.status);
     }
     return album.status === filter;
   });
 
-  // Stats
+  // Stats - SLA met when sent_for_printing or beyond
   const totalAlbums = albums.length;
-  const completedAlbums = albums.filter(a => a.status === 'delivered').length;
-  const inProgressAlbums = albums.filter(a => !['not_assigned', 'delivered'].includes(a.status)).length;
-  const overdue = albums.filter(a => getSLAStatus(a.delivery_deadline) === 'red' && a.status !== 'delivered').length;
+  const slaMet = albums.filter(a => ['sent_for_printing', 'received_from_printer', 'delivered'].includes(a.status)).length;
+  const inProgressAlbums = albums.filter(a => !['not_assigned', 'sent_for_printing', 'received_from_printer', 'delivered'].includes(a.status)).length;
+  const overdue = albums.filter(a => getSLAStatus(a.delivery_deadline) === 'red' && isSLAActive(a.status)).length;
   
   // Completed this month
   const now = new Date();
