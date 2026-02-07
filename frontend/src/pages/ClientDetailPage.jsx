@@ -984,19 +984,19 @@ export default function ClientDetailPage() {
           <form onSubmit={handleUpdateTask} className="space-y-4">
             <div className="space-y-2">
               <Label>Assigned Date</Label>
-              <Input
-                type="date"
+              <DatePicker
                 value={editForm.assigned_date}
-                onChange={(e) => setEditForm({ ...editForm, assigned_date: e.target.value })}
+                onChange={(date) => setEditForm({ ...editForm, assigned_date: date })}
+                placeholder="Select assigned date"
                 data-testid="edit-assigned-date-input"
               />
             </div>
             <div className="space-y-2">
               <Label>Delivery Deadline</Label>
-              <Input
-                type="date"
+              <DatePicker
                 value={editForm.delivery_deadline}
-                onChange={(e) => setEditForm({ ...editForm, delivery_deadline: e.target.value })}
+                onChange={(date) => setEditForm({ ...editForm, delivery_deadline: date })}
+                placeholder="Select deadline"
                 data-testid="edit-deadline-input"
               />
             </div>
