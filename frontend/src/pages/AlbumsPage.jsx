@@ -262,7 +262,8 @@ export default function AlbumsPage() {
                     <TableHead>Deadline</TableHead>
                     <TableHead>Submit Date</TableHead>
                     <TableHead>SLA</TableHead>
-                    <TableHead>Status</TableHead>
+                    <TableHead>Design Status</TableHead>
+                    {canManage && <TableHead>Delivery Status</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
