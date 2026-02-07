@@ -1223,8 +1223,8 @@ async def get_dashboard_overview(user: dict = Depends(get_current_user)):
         albums = albums_by_client.get(client_id, [])
         album_status = "N/A"
         if albums:
-            incomplete = [a for a in albums if a["status"] != "completed"]
-            album_status = incomplete[0]["status"] if incomplete else "completed"
+            incomplete = [a for a in albums if a["status"] != "delivered"]
+            album_status = incomplete[0]["status"] if incomplete else "delivered"
         
         # Get HDD record
         hdd = hdd_by_client.get(client_id)
@@ -1243,8 +1243,29 @@ async def get_dashboard_overview(user: dict = Depends(get_current_user)):
             pending_deliverables.append("Photos")
         if video_status not in ["completed", "N/A"]:
             pending_deliverables.append("Video")
-        if album_status not in ["completed", "N/A"]:
+        if album_status not in ["delivered", "N/A"]:
             pending_deliverables.append("Album")
+        
+        # Check if project is fully complete
+        # All deliverables must be done AND HDD returned
+        deliverables = client.get("deliverables", {})
+        project_complete = True
+        
+        # Check photo deliverables
+        if deliverables.get("candid_photos") and photo_status != "completed":
+            project_complete = False
+        
+        # Check video deliverables  
+        if deliverables.get("candid_film") and video_status != "completed":
+            project_complete = False
+        
+        # Check album deliverables
+        if deliverables.get("albums") and album_status != "delivered":
+            project_complete = False
+        
+        # Check HDD returned (only if there's an HDD record)
+        if hdd and not hdd.get("hdd_returned", False):
+            project_complete = False
         
         overview.append({
             "client_id": client_id,
