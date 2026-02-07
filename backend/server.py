@@ -222,6 +222,18 @@ class VideoTask(VideoTaskBase):
     deadline_change_history: List[dict] = []
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
+# Album Statuses (Strict Order)
+ALBUM_STATUSES = [
+    "not_assigned",
+    "in_progress",  # Designer started work
+    "awaiting_client_feedback",  # SLA PAUSED
+    "changes_in_progress",  # Client requested changes
+    "approved",  # Client approved
+    "sent_for_printing",  # Sent to printer
+    "received_from_printer",  # Received back
+    "delivered"  # Delivered to client
+]
+
 # Album Models
 class AlbumBase(BaseModel):
     client_id: str
@@ -230,6 +242,8 @@ class AlbumBase(BaseModel):
     pages: int
     assigned_designer_id: Optional[str] = None
     assigned_designer_name: Optional[str] = None
+    assigned_date: Optional[str] = None  # Date when designer is assigned
+    delivery_deadline: Optional[str] = None  # Default 10 days from assigned date
     notes: Optional[str] = None
 
 class AlbumCreate(AlbumBase):
@@ -238,9 +252,21 @@ class AlbumCreate(AlbumBase):
 class Album(AlbumBase):
     model_config = ConfigDict(extra="ignore")
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    status: str = "client_selection_pending"  # client_selection_pending, designing, client_review, changes_requested, approved, sent_for_printing, received_from_printer, delivered, completed
+    status: str = "not_assigned"
+    
+    # SLA Tracking
+    sla_start_date: Optional[str] = None
+    sla_paused_at: Optional[str] = None
+    sla_total_paused_days: int = 0
+    
+    # Completion tracking
+    completed_date: Optional[str] = None  # Submit date
+    
+    # Revision tracking
     revision_count: int = 0
     delay_reason: Optional[str] = None  # client_delay, internal_delay, vendor_delay
+    
+    deadline_change_history: List[dict] = []
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 # HDD Record Models
