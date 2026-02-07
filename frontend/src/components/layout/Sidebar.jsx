@@ -84,12 +84,14 @@ const Sidebar = () => {
       });
     }
 
-    // Notifications - everyone
-    items.push({
-      icon: Bell,
-      label: 'Notifications',
-      path: '/notifications',
-    });
+    // Notifications - everyone except album designers
+    if (!isAlbumDesigner()) {
+      items.push({
+        icon: Bell,
+        label: 'Notifications',
+        path: '/notifications',
+      });
+    }
 
     // Reports - admin and manager
     if (isAdmin() || isManager()) {
