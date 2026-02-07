@@ -649,14 +649,29 @@ export default function DashboardPage() {
           </div>
         </CardHeader>
         <CardContent className="p-0">
-          {overview.length === 0 ? (
-            <div className="empty-state">
+          {filteredOverview.length === 0 ? (
+            <div className="empty-state py-12">
               <Users className="empty-state-icon" />
-              <p className="empty-state-title">No clients yet</p>
-              <p className="empty-state-description">
-                Add your first client to start tracking post-production
+              <p className="empty-state-title">
+                {selectedMonth !== 'all' || selectedYear !== 'all' 
+                  ? 'No projects for selected period' 
+                  : 'No clients yet'}
               </p>
-              {isManager() && (
+              <p className="empty-state-description">
+                {selectedMonth !== 'all' || selectedYear !== 'all'
+                  ? 'Try selecting a different month or year'
+                  : 'Add your first client to start tracking post-production'}
+              </p>
+              {(selectedMonth !== 'all' || selectedYear !== 'all') && (
+                <Button
+                  variant="outline"
+                  className="mt-4"
+                  onClick={() => { setSelectedMonth('all'); setSelectedYear('all'); }}
+                >
+                  Clear Filters
+                </Button>
+              )}
+              {selectedMonth === 'all' && selectedYear === 'all' && isManager() && (
                 <Button
                   className="mt-4"
                   onClick={() => navigate('/clients')}
@@ -672,7 +687,7 @@ export default function DashboardPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Client</TableHead>
-                    <TableHead>Wedding Date</TableHead>
+                    <TableHead>Event Date</TableHead>
                     <TableHead>Pending</TableHead>
                     <TableHead>Photo</TableHead>
                     <TableHead>Video</TableHead>
@@ -682,7 +697,7 @@ export default function DashboardPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {overview.map((item) => (
+                  {filteredOverview.map((item) => (
                     <TableRow
                       key={item.client_id}
                       className="cursor-pointer table-row-hover"
