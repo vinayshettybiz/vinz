@@ -704,6 +704,7 @@ export default function DashboardPage() {
                     <TableHead>Album Status</TableHead>
                     <TableHead>HDD</TableHead>
                     <TableHead>SLA</TableHead>
+                    <TableHead>Project Status</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
