@@ -191,8 +191,8 @@ export default function AlbumsPage() {
               <CalendarCheck className="w-6 h-6 text-emerald-400" />
             </div>
             <div>
-              <p className="text-2xl font-bold">{completedThisMonth}</p>
-              <p className="text-sm text-muted-foreground">Completed This Month</p>
+              <p className="text-2xl font-bold">{slaMet}</p>
+              <p className="text-sm text-muted-foreground">SLA Met</p>
             </div>
           </CardContent>
         </Card>
