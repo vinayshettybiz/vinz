@@ -179,6 +179,11 @@ Track sales revenue while separating GST amounts (which are a liability, not com
 ## Changelog
 
 ### Feb 9, 2026 (Session 2)
+- **FEATURE: Production Handoff PDF** - Added Download Production Sheet button
+  - Generates professional PDF with LIGHTBUCKET PRODUCTIONS branding
+  - Includes Client Summary, Events & Resource Allocation, Deliverables, Equipment Requirements
+  - Internal production note about scope change approval process
+  - API endpoint: `GET /api/clients/{id}/production-pdf`
 - **FEATURE: Production Handoff View** - Read-only view for Closed clients showing finalized quote data
   - Client Summary: Name, primary event date, location, total events
   - Events & Resource Allocation table: Same format as Quote Builder
