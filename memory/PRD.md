@@ -171,7 +171,8 @@ Track sales revenue while separating GST amounts (which are a liability, not com
 - `PUT /api/clients/{id}/deliverables` - Update deliverables (Closed clients only)
 
 ### Production Handoff
-- `GET /api/clients/{id}/production-pdf` - Generate production handoff sheet PDF (Closed clients only)
+- `PUT /api/clients/{id}/production-notes` - Save production direction notes (mandatory before PDF)
+- `GET /api/clients/{id}/production-pdf` - Generate production handoff sheet PDF (Closed clients only, requires notes)
 
 ---
 
