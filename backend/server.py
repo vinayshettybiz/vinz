@@ -1032,6 +1032,26 @@ async def change_client_status(client_id: str, request: StatusChangeRequest, cur
     updated.update(totals)
     await db.clients.update_one({"id": client_id}, {"$set": totals})
     
+    # Auto-sync to external CRM when status changes to "Closed"
+    if new_status == "Closed":
+        try:
+            crm_result = await sync_client_to_external_crm(updated)
+            if crm_result.get("success"):
+                logger.info(f"Client {client_id} synced to external CRM successfully")
+                # Store sync status
+                await db.clients.update_one(
+                    {"id": client_id}, 
+                    {"$set": {"crm_synced": True, "crm_synced_at": datetime.now(timezone.utc)}}
+                )
+            else:
+                logger.warning(f"Client {client_id} CRM sync failed: {crm_result.get('error')}")
+                await db.clients.update_one(
+                    {"id": client_id}, 
+                    {"$set": {"crm_synced": False, "crm_sync_error": crm_result.get('error')}}
+                )
+        except Exception as e:
+            logger.error(f"CRM sync exception for client {client_id}: {str(e)}")
+    
     return build_client_response(updated)
 
 # ==================== PAYMENT ENDPOINTS ====================
