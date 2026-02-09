@@ -574,9 +574,9 @@ const ClientDetail = () => {
         </Card>
       </div>
 
-      {/* Tabs for Quote, Payments, Deliverables, Production Handoff */}
+      {/* Tabs for Quote, Payments, Production Handoff */}
       <Tabs defaultValue={client.status === "Potential" ? "quote" : "payments"} className="w-full">
-        <TabsList className="grid w-full grid-cols-4 lg:grid-cols-4">
+        <TabsList className="grid w-full grid-cols-3 lg:grid-cols-3">
           <TabsTrigger value="quote" className="flex items-center gap-1">
             <FileText className="w-4 h-4" />
             <span className="hidden sm:inline">Quote</span>
@@ -584,10 +584,6 @@ const ClientDetail = () => {
           <TabsTrigger value="payments" className="flex items-center gap-1">
             <CreditCard className="w-4 h-4" />
             <span className="hidden sm:inline">Payments</span>
-          </TabsTrigger>
-          <TabsTrigger value="deliverables" className="flex items-center gap-1">
-            <Package className="w-4 h-4" />
-            <span className="hidden sm:inline">Deliverables</span>
           </TabsTrigger>
           <TabsTrigger value="production" className="flex items-center gap-1">
             <ClipboardList className="w-4 h-4" />
