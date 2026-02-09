@@ -2731,19 +2731,6 @@ def generate_quote_html(client: dict, quote_events: list) -> str:
                 '''
                 idx += 1
             
-            # Traditional Video
-            elif deliverable_id == 'traditional_video':
-                duration = fields.get('duration', 'Full event')
-                details = f"Traditional wedding video coverage ({duration})."
-                deliverables_rows += f'''
-                <tr style="{'background:#f7fafc;' if idx % 2 == 0 else ''}">
-                    <td style="padding:12px;border:1px solid #e2e8f0;text-align:center;font-weight:bold;">{idx}</td>
-                    <td style="padding:12px;border:1px solid #e2e8f0;font-weight:600;">Traditional Video</td>
-                    <td style="padding:12px;border:1px solid #e2e8f0;">{details}</td>
-                </tr>
-                '''
-                idx += 1
-            
             # Generic fallback
             else:
                 description = d.get('description', name)
