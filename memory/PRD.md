@@ -70,6 +70,26 @@ Track sales revenue while separating GST amounts (which are a liability, not com
 - Custom deliverables support (free text)
 - Locked after quote moves to Awaiting Advance
 
+### CRM Dashboard ✅ (NEW - Feb 9, 2026)
+- Auto-synced when client status changes to "Closed"
+- Available from sidebar for all users (Sales Agents see only their clients)
+- **Stats Overview:**
+  - Total Closed Clients
+  - Total Deliverables
+  - Upcoming Events
+- **Search** by name, email, location, or phone
+- **Synced Clients Table** showing:
+  - Client name & event type
+  - Contact (email, phone)
+  - Event Date
+  - Location / Venue
+  - Deliverables count
+  - View action
+- **Detail Modal** with:
+  - Client Details (email, phone)
+  - Event Details (date, location, venue)
+  - Selected Deliverables with all field values (photo count, duration, reels, leaflets, etc.)
+
 ### Production Handoff View ✅ (NEW - Feb 9, 2026)
 - Read-only view available only for **Closed** clients
 - **Production Direction Notes** - MANDATORY before downloading PDF
