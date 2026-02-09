@@ -2293,6 +2293,205 @@ async def root():
 async def health():
     return {"status": "healthy"}
 
+# ==================== DELIVERABLES ENDPOINTS ====================
+
+class DeliverableUpdate(BaseModel):
+    deliverable_id: str
+    completed: bool
+    completed_date: Optional[str] = None
+    notes: Optional[str] = None
+
+@api_router.put("/clients/{client_id}/deliverables")
+async def update_client_deliverables(client_id: str, deliverables: List[DeliverableUpdate], current_user: dict = Depends(require_sales_agent)):
+    """Update deliverables for a closed client (for CRM integration)"""
+    client = await db.clients.find_one({"id": client_id}, {"_id": 0})
+    if not client:
+        raise HTTPException(status_code=404, detail="Client not found")
+    
+    if client["sales_agent_id"] != current_user["id"]:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    if client["status"] != "Closed":
+        raise HTTPException(status_code=400, detail="Deliverables can only be updated for Closed clients")
+    
+    # Build deliverables list with details from reference
+    updated_deliverables = []
+    for d in deliverables:
+        # Find the deliverable info from reference
+        deliverable_info = next((item for item in DELIVERABLES_LIST if item["id"] == d.deliverable_id), None)
+        if deliverable_info:
+            updated_deliverables.append({
+                "id": d.deliverable_id,
+                "name": deliverable_info["name"],
+                "description": deliverable_info["description"],
+                "completed": d.completed,
+                "completed_date": d.completed_date,
+                "notes": d.notes
+            })
+    
+    await db.clients.update_one(
+        {"id": client_id}, 
+        {"$set": {"deliverables": updated_deliverables, "updated_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    
+    updated_client = await db.clients.find_one({"id": client_id}, {"_id": 0})
+    return build_client_response(updated_client)
+
+@api_router.get("/clients/{client_id}/deliverables")
+async def get_client_deliverables(client_id: str, current_user: dict = Depends(get_current_user)):
+    """Get deliverables for a client"""
+    client = await db.clients.find_one({"id": client_id}, {"_id": 0})
+    if not client:
+        raise HTTPException(status_code=404, detail="Client not found")
+    
+    if current_user["role"] == "sales_agent" and client["sales_agent_id"] != current_user["id"]:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    # If client is closed and has no deliverables set, initialize with default list
+    if client["status"] == "Closed" and not client.get("deliverables"):
+        default_deliverables = [
+            {
+                "id": d["id"],
+                "name": d["name"],
+                "description": d["description"],
+                "completed": False,
+                "completed_date": None,
+                "notes": None
+            }
+            for d in DELIVERABLES_LIST
+        ]
+        return {"client_id": client_id, "status": client["status"], "deliverables": default_deliverables}
+    
+    return {
+        "client_id": client_id,
+        "status": client["status"],
+        "deliverables": client.get("deliverables", [])
+    }
+
+# ==================== QUOTE PDF GENERATION ====================
+
+@api_router.get("/clients/{client_id}/quote-pdf")
+async def generate_quote_pdf(client_id: str, current_user: dict = Depends(get_current_user)):
+    """Generate a quotation PDF for download"""
+    from fastapi.responses import Response
+    
+    client = await db.clients.find_one({"id": client_id}, {"_id": 0})
+    if not client:
+        raise HTTPException(status_code=404, detail="Client not found")
+    
+    if current_user["role"] == "sales_agent" and client["sales_agent_id"] != current_user["id"]:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    # Get quote events
+    quote_events = client.get("quote_events", [])
+    
+    # Generate HTML for the quote
+    html_content = generate_quote_html(client, quote_events)
+    
+    return {
+        "client_id": client_id,
+        "client_name": client["customer_name"],
+        "html_content": html_content,
+        "quote_events": quote_events
+    }
+
+def generate_quote_html(client: dict, quote_events: list) -> str:
+    """Generate HTML content for the quotation"""
+    # Group events by date
+    events_by_date = {}
+    for event in quote_events:
+        date = event.get("event_date", "TBD")
+        if date not in events_by_date:
+            events_by_date[date] = []
+        events_by_date[date].append(event)
+    
+    # Build table rows
+    table_rows = ""
+    dates_row = "<th>Dates</th>"
+    venue_row = "<tr><td><strong>Venue</strong></td>"
+    event_row = "<tr><td><strong>Event</strong></td>"
+    photographers_row = "<tr><td>Team of Photographers</td>"
+    videographers_row = "<tr><td>Team of Videographers</td>"
+    drone_row = "<tr><td>Drone</td>"
+    led_row = "<tr><td>LED Walls</td>"
+    live_stream_row = "<tr><td>Live Stream</td>"
+    total_crew_row = "<tr><td><strong>Total Crew</strong></td>"
+    
+    for date, events in sorted(events_by_date.items()):
+        colspan = len(events)
+        dates_row += f'<th colspan="{colspan}">{date}</th>'
+        venue_name = events[0].get("venue") or client.get("venue") or client.get("location", "")
+        venue_row += f'<td colspan="{colspan}" style="text-align:center">{venue_name}</td>'
+        
+        for event in events:
+            event_row += f'<td style="text-align:center">{event.get("event_type", "")}</td>'
+            
+            p_count = event.get("photographers", 0)
+            v_count = event.get("videographers", 0)
+            total = p_count + v_count
+            
+            photographers_row += f'<td style="text-align:center">{f"✓ ({p_count})" if p_count > 0 else "-"}</td>'
+            videographers_row += f'<td style="text-align:center">{f"✓ ({v_count})" if v_count > 0 else "-"}</td>'
+            drone_row += f'<td style="text-align:center">{"✓" if event.get("drone") else "-"}</td>'
+            led_row += f'<td style="text-align:center">{"✓" if event.get("led_walls") else "-"}</td>'
+            live_stream_row += f'<td style="text-align:center">{"✓" if event.get("live_stream") else "-"}</td>'
+            total_crew_row += f'<td style="text-align:center"><strong>{total}</strong></td>'
+    
+    venue_row += "</tr>"
+    event_row += "</tr>"
+    photographers_row += "</tr>"
+    videographers_row += "</tr>"
+    drone_row += "</tr>"
+    led_row += "</tr>"
+    live_stream_row += "</tr>"
+    total_crew_row += "</tr>"
+    
+    html = f"""
+    <html>
+    <head>
+        <style>
+            body {{ font-family: Arial, sans-serif; padding: 20px; }}
+            h1 {{ text-align: center; color: #333; }}
+            .header {{ background: #333; color: white; padding: 10px; text-align: center; }}
+            table {{ width: 100%; border-collapse: collapse; margin-top: 20px; }}
+            th, td {{ border: 1px solid #ddd; padding: 12px 8px; }}
+            th {{ background: #666; color: white; }}
+            .dates-row th {{ background: #888; }}
+            .venue-row td {{ background: #e8f4f8; font-weight: bold; }}
+            .event-row td {{ background: #d4edda; }}
+        </style>
+    </head>
+    <body>
+        <h1>QUOTATION</h1>
+        <div class="header">
+            <h2>LIGHTBUCKET PRODUCTIONS</h2>
+        </div>
+        <p><strong>Client:</strong> {client.get("customer_name", "")}</p>
+        <p><strong>Primary Event Date:</strong> {client.get("event_date", "")}</p>
+        <p><strong>Location:</strong> {client.get("location", "")}</p>
+        
+        <table>
+            <thead>
+                <tr class="dates-row">{dates_row}</tr>
+            </thead>
+            <tbody>
+                {venue_row}
+                {event_row}
+                {photographers_row}
+                {videographers_row}
+                {drone_row}
+                {led_row}
+                {live_stream_row}
+                {total_crew_row}
+            </tbody>
+        </table>
+        
+        <p style="margin-top: 30px;"><strong>Quoted Amount:</strong> ₹{client.get("quoted_amount", 0):,.0f}</p>
+    </body>
+    </html>
+    """
+    return html
+
 # Include router and middleware
 app.include_router(api_router)
 
