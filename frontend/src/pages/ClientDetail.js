@@ -574,115 +574,166 @@ const ClientDetail = () => {
         </Card>
       </div>
 
-      {/* Payments & Add-ons */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Payments */}
-        <Card className="border-gray-100">
-          <CardHeader className="pb-3">
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-lg font-semibold">Payments</CardTitle>
-              {!isAdmin && availablePaymentStages.length > 0 && (
-                <Button
-                  size="sm"
-                  onClick={() => setIsPaymentModalOpen(true)}
-                  className="bg-[#7C9082] hover:bg-[#6B7F70]"
-                  data-testid="add-payment-btn"
-                >
-                  <Plus className="w-4 h-4 mr-1" />
-                  Add {availablePaymentStages[0]}
-                </Button>
-              )}
-            </div>
-            {!isAdmin && client.status === "Potential" && (
-              <p className="text-xs text-amber-600 mt-1">
-                Close quote first to enable payments
-              </p>
-            )}
-          </CardHeader>
-          <CardContent>
-            {payments.length === 0 ? (
-              <p className="text-sm text-gray-500 text-center py-6">
-                No payments recorded
-              </p>
-            ) : (
-              <div className="space-y-3">
-                {payments.map((payment) => (
-                  <div
-                    key={payment.id}
-                    className="flex items-center justify-between p-3 bg-gray-50 rounded-lg"
-                  >
-                    <div>
-                      <p className="text-sm font-medium text-gray-800">
-                        {payment.payment_stage}
-                      </p>
-                      <p className="text-xs text-gray-500">
-                        {payment.mode_of_payment} • {payment.account_received_in} •{" "}
-                        {payment.date_received}
-                      </p>
-                    </div>
-                    <span className="font-semibold text-green-600">
-                      {formatCurrency(payment.amount_received)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
+      {/* Tabs for Quote, Payments, Deliverables, Production Handoff */}
+      <Tabs defaultValue={client.status === "Potential" ? "quote" : "payments"} className="w-full">
+        <TabsList className="grid w-full grid-cols-4 lg:grid-cols-4">
+          <TabsTrigger value="quote" className="flex items-center gap-1">
+            <FileText className="w-4 h-4" />
+            <span className="hidden sm:inline">Quote</span>
+          </TabsTrigger>
+          <TabsTrigger value="payments" className="flex items-center gap-1">
+            <CreditCard className="w-4 h-4" />
+            <span className="hidden sm:inline">Payments</span>
+          </TabsTrigger>
+          <TabsTrigger value="deliverables" className="flex items-center gap-1">
+            <Package className="w-4 h-4" />
+            <span className="hidden sm:inline">Deliverables</span>
+          </TabsTrigger>
+          <TabsTrigger value="production" className="flex items-center gap-1">
+            <ClipboardList className="w-4 h-4" />
+            <span className="hidden sm:inline">Production</span>
+          </TabsTrigger>
+        </TabsList>
 
-        {/* Add-ons */}
-        <Card className="border-gray-100">
-          <CardHeader className="pb-3">
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-lg font-semibold">Add-ons</CardTitle>
-              {!isAdmin && (
-                <Button
-                  size="sm"
-                  onClick={() => setIsAddonModalOpen(true)}
-                  className="bg-[#E09F7D] hover:bg-[#d08d6b]"
-                  data-testid="add-addon-btn"
-                >
-                  <Plus className="w-4 h-4 mr-1" />
-                  Add
-                </Button>
-              )}
-            </div>
-          </CardHeader>
-          <CardContent>
-            {addons.length === 0 ? (
-              <p className="text-sm text-gray-500 text-center py-6">
-                No add-ons added
-              </p>
-            ) : (
-              <div className="space-y-3">
-                {addons.map((addon) => (
-                  <div
-                    key={addon.id}
-                    className="flex items-center justify-between p-3 bg-gray-50 rounded-lg"
-                  >
-                    <div>
-                      <p className="text-sm font-medium text-gray-800">
-                        {addon.addon_type}
-                      </p>
-                      <p className="text-xs text-gray-500">
-                        {addon.added_date}
-                        {addon.gst_applicable && (
-                          <span className="ml-2 text-amber-600">
-                            +GST: {formatCurrency(addon.gst_amount)}
-                          </span>
-                        )}
-                      </p>
-                    </div>
-                    <span className="font-semibold text-[#E09F7D]">
-                      {formatCurrency(addon.total_cost)}
-                    </span>
+        {/* Quote Tab */}
+        <TabsContent value="quote" className="mt-6">
+          <QuoteBuilder 
+            clientId={id} 
+            clientData={client} 
+            isLocked={client.quote_locked}
+            onUpdate={fetchData}
+          />
+        </TabsContent>
+
+        {/* Payments & Add-ons Tab */}
+        <TabsContent value="payments" className="mt-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Payments */}
+            <Card className="border-gray-100">
+              <CardHeader className="pb-3">
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-lg font-semibold">Payments</CardTitle>
+                  {!isAdmin && availablePaymentStages.length > 0 && (
+                    <Button
+                      size="sm"
+                      onClick={() => setIsPaymentModalOpen(true)}
+                      className="bg-[#7C9082] hover:bg-[#6B7F70]"
+                      data-testid="add-payment-btn"
+                    >
+                      <Plus className="w-4 h-4 mr-1" />
+                      Add {availablePaymentStages[0]}
+                    </Button>
+                  )}
+                </div>
+                {!isAdmin && client.status === "Potential" && (
+                  <p className="text-xs text-amber-600 mt-1">
+                    Close quote first to enable payments
+                  </p>
+                )}
+              </CardHeader>
+              <CardContent>
+                {payments.length === 0 ? (
+                  <p className="text-sm text-gray-500 text-center py-6">
+                    No payments recorded
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {payments.map((payment) => (
+                      <div
+                        key={payment.id}
+                        className="flex items-center justify-between p-3 bg-gray-50 rounded-lg"
+                      >
+                        <div>
+                          <p className="text-sm font-medium text-gray-800">
+                            {payment.payment_stage}
+                          </p>
+                          <p className="text-xs text-gray-500">
+                            {payment.mode_of_payment} • {payment.account_received_in} •{" "}
+                            {payment.date_received}
+                          </p>
+                        </div>
+                        <span className="font-semibold text-green-600">
+                          {formatCurrency(payment.amount_received)}
+                        </span>
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Add-ons */}
+            <Card className="border-gray-100">
+              <CardHeader className="pb-3">
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-lg font-semibold">Add-ons</CardTitle>
+                  {!isAdmin && (
+                    <Button
+                      size="sm"
+                      onClick={() => setIsAddonModalOpen(true)}
+                      className="bg-[#E09F7D] hover:bg-[#d08d6b]"
+                      data-testid="add-addon-btn"
+                    >
+                      <Plus className="w-4 h-4 mr-1" />
+                      Add
+                    </Button>
+                  )}
+                </div>
+              </CardHeader>
+              <CardContent>
+                {addons.length === 0 ? (
+                  <p className="text-sm text-gray-500 text-center py-6">
+                    No add-ons added
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {addons.map((addon) => (
+                      <div
+                        key={addon.id}
+                        className="flex items-center justify-between p-3 bg-gray-50 rounded-lg"
+                      >
+                        <div>
+                          <p className="text-sm font-medium text-gray-800">
+                            {addon.addon_type}
+                          </p>
+                          <p className="text-xs text-gray-500">
+                            {addon.added_date}
+                            {addon.gst_applicable && (
+                              <span className="ml-2 text-amber-600">
+                                +GST: {formatCurrency(addon.gst_amount)}
+                              </span>
+                            )}
+                          </p>
+                        </div>
+                        <span className="font-semibold text-[#E09F7D]">
+                          {formatCurrency(addon.total_cost)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+
+        {/* Deliverables Tab */}
+        <TabsContent value="deliverables" className="mt-6">
+          <DeliverableTracker 
+            clientId={id} 
+            clientStatus={client.status}
+          />
+        </TabsContent>
+
+        {/* Production Handoff Tab */}
+        <TabsContent value="production" className="mt-6">
+          <ProductionHandoff 
+            clientId={id}
+            clientStatus={client.status}
+            isAdmin={isAdmin}
+          />
+        </TabsContent>
+      </Tabs>
 
       {/* Edit Client Modal - Sales Agent Only */}
       {!isAdmin && (
