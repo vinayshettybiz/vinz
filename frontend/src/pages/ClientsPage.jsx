@@ -681,6 +681,148 @@ export default function ClientsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Bulk Import Dialog */}
+      <Dialog open={showBulkImportDialog} onOpenChange={setShowBulkImportDialog}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <FileSpreadsheet className="w-5 h-5 text-primary" />
+              Bulk Import from Excel
+            </DialogTitle>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            {!bulkImportResult ? (
+              <>
+                <div className="p-4 bg-blue-500/10 border border-blue-500/20 rounded-lg">
+                  <p className="text-sm text-blue-400">
+                    <strong>Instructions:</strong> Copy rows from your Excel file and paste below. 
+                    Expected columns (tab-separated):
+                  </p>
+                  <code className="block mt-2 text-xs text-muted-foreground">
+                    Client Name | Date | CP Status | CV Status | CP Deadline | CV Deadline | TP | TV | Album | Editor | Remarks
+                  </code>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Paste Excel Data</Label>
+                  <Textarea
+                    placeholder="Paste your Excel data here (Ctrl+V)..."
+                    value={bulkImportData}
+                    onChange={handleBulkImportPaste}
+                    className="min-h-[150px] font-mono text-sm"
+                    data-testid="bulk-import-textarea"
+                  />
+                </div>
+
+                {bulkImportParsed.length > 0 && (
+                  <div className="space-y-2">
+                    <Label>Preview ({bulkImportParsed.length} rows)</Label>
+                    <div className="max-h-[300px] overflow-auto border rounded-lg">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead className="text-xs">Client Name</TableHead>
+                            <TableHead className="text-xs">Date</TableHead>
+                            <TableHead className="text-xs">CP Status</TableHead>
+                            <TableHead className="text-xs">CV Status</TableHead>
+                            <TableHead className="text-xs">Album</TableHead>
+                            <TableHead className="text-xs">Editor</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {bulkImportParsed.slice(0, 10).map((row, idx) => (
+                            <TableRow key={idx}>
+                              <TableCell className="text-xs">{row.client_name}</TableCell>
+                              <TableCell className="text-xs">{row.wedding_date || '-'}</TableCell>
+                              <TableCell className="text-xs">{row.cp_status || '-'}</TableCell>
+                              <TableCell className="text-xs">{row.cv_status || '-'}</TableCell>
+                              <TableCell className="text-xs">{row.album_status || '-'}</TableCell>
+                              <TableCell className="text-xs">{row.editor || '-'}</TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                      {bulkImportParsed.length > 10 && (
+                        <p className="text-xs text-muted-foreground p-2 text-center">
+                          ... and {bulkImportParsed.length - 10} more rows
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="space-y-4">
+                <div className={cn(
+                  "p-4 rounded-lg border",
+                  bulkImportResult.imported_count > 0 
+                    ? "bg-emerald-500/10 border-emerald-500/20" 
+                    : "bg-amber-500/10 border-amber-500/20"
+                )}>
+                  <p className="font-medium">
+                    {bulkImportResult.imported_count > 0 
+                      ? `✅ Successfully imported ${bulkImportResult.imported_count} clients`
+                      : '⚠️ No clients were imported'}
+                  </p>
+                </div>
+
+                {bulkImportResult.imported_clients?.length > 0 && (
+                  <div className="space-y-2">
+                    <Label>Imported Clients</Label>
+                    <div className="max-h-[150px] overflow-auto p-3 bg-secondary rounded-lg">
+                      {bulkImportResult.imported_clients.map((name, idx) => (
+                        <Badge key={idx} variant="secondary" className="mr-1 mb-1">{name}</Badge>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {bulkImportResult.errors?.length > 0 && (
+                  <div className="space-y-2">
+                    <Label className="text-amber-400 flex items-center gap-1">
+                      <AlertCircle className="w-4 h-4" />
+                      Errors ({bulkImportResult.errors.length})
+                    </Label>
+                    <div className="max-h-[150px] overflow-auto p-3 bg-secondary rounded-lg">
+                      {bulkImportResult.errors.map((err, idx) => (
+                        <p key={idx} className="text-xs text-muted-foreground">{err}</p>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            {!bulkImportResult ? (
+              <>
+                <Button variant="outline" onClick={() => setShowBulkImportDialog(false)}>
+                  Cancel
+                </Button>
+                <Button 
+                  onClick={handleBulkImport} 
+                  disabled={bulkImportParsed.length === 0 || importing}
+                  data-testid="confirm-bulk-import-btn"
+                >
+                  {importing ? 'Importing...' : `Import ${bulkImportParsed.length} Clients`}
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button variant="outline" onClick={resetBulkImport}>
+                  Import More
+                </Button>
+                <Button onClick={() => setShowBulkImportDialog(false)}>
+                  Done
+                </Button>
+              </>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
