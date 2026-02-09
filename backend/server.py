@@ -3047,6 +3047,34 @@ def generate_quote_html(client: dict, quote_events: list) -> str:
 
 # ==================== CRM DASHBOARD ====================
 
+@api_router.post("/crm/sync/{client_id}")
+async def manual_crm_sync(client_id: str, current_user: dict = Depends(get_current_user)):
+    """Manually trigger CRM sync for a closed client"""
+    client = await db.clients.find_one({"id": client_id}, {"_id": 0})
+    if not client:
+        raise HTTPException(status_code=404, detail="Client not found")
+    
+    if current_user["role"] == "sales_agent" and client["sales_agent_id"] != current_user["id"]:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    if client["status"] != "Closed":
+        raise HTTPException(status_code=400, detail="Only closed clients can be synced to CRM")
+    
+    crm_result = await sync_client_to_external_crm(client)
+    
+    if crm_result.get("success"):
+        await db.clients.update_one(
+            {"id": client_id}, 
+            {"$set": {"crm_synced": True, "crm_synced_at": datetime.now(timezone.utc), "crm_sync_error": None}}
+        )
+        return {"success": True, "message": "Client synced to CRM successfully"}
+    else:
+        await db.clients.update_one(
+            {"id": client_id}, 
+            {"$set": {"crm_synced": False, "crm_sync_error": crm_result.get('error')}}
+        )
+        raise HTTPException(status_code=500, detail=f"CRM sync failed: {crm_result.get('error')}")
+
 @api_router.get("/crm/closed-clients")
 async def get_crm_closed_clients(current_user: dict = Depends(get_current_user)):
     """Get all closed clients for CRM dashboard - Auto-synced when status changes to Closed"""
