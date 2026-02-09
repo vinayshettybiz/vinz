@@ -268,14 +268,24 @@ export default function ClientsPage() {
         </div>
         <div className="flex items-center gap-3">
           {isAdmin() && (
-            <Button 
-              variant="outline" 
-              onClick={fetchIntegrationConfig}
-              data-testid="sales-integration-btn"
-            >
-              <Link2 className="w-4 h-4 mr-2" />
-              Sales Integration
-            </Button>
+            <>
+              <Button 
+                variant="outline" 
+                onClick={() => { resetBulkImport(); setShowBulkImportDialog(true); }}
+                data-testid="bulk-import-btn"
+              >
+                <Upload className="w-4 h-4 mr-2" />
+                Bulk Import
+              </Button>
+              <Button 
+                variant="outline" 
+                onClick={fetchIntegrationConfig}
+                data-testid="sales-integration-btn"
+              >
+                <Link2 className="w-4 h-4 mr-2" />
+                Sales Integration
+              </Button>
+            </>
           )}
           {isManager() && (
             <Button onClick={() => handleOpenDialog()} className="btn-glow" data-testid="add-client-btn">
