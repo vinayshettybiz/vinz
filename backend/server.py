@@ -308,12 +308,13 @@ class QuoteEventResponse(BaseModel):
     led_walls: bool
     live_stream: bool
 
-# Selected deliverable in quote
+# Selected deliverable in quote with dynamic fields
 class SelectedDeliverable(BaseModel):
     id: str
     name: str
     description: Optional[str] = None
-    customValue: Optional[str] = None  # Custom notes like "700 photos" or "5 min film"
+    fields: Optional[dict] = None  # Dynamic fields like { "photo_count": "700", "duration": "5 min" }
+    customValue: Optional[str] = None  # Legacy support
 
 class ClientCreate(BaseModel):
     customer_name: str
