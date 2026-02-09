@@ -28,6 +28,7 @@ db = client[os.environ['DB_NAME']]
 
 # External CRM Configuration
 EXTERNAL_CRM_ENDPOINT = os.environ.get('EXTERNAL_CRM_ENDPOINT', 'https://album-sla-track.preview.emergentagent.com/api/clients/import')
+EXTERNAL_CRM_API_KEY = os.environ.get('EXTERNAL_CRM_API_KEY', '')
 
 # JWT Config
 SECRET_KEY = os.environ.get('JWT_SECRET', 'lightbucket-secret-key-change-in-production')
