@@ -720,13 +720,31 @@ async def update_client(client_id: str, update: ClientUpdate, current_user: dict
     
     # Check if quote is locked (status is Awaiting Advance or beyond)
     if client.get("quote_locked", False):
-        locked_fields = ["quoted_amount", "gst_applicable_amount"]
+        locked_fields = ["quoted_amount", "gst_applicable_amount", "quote_events"]
         for field in locked_fields:
             if field in update_data:
                 raise HTTPException(
                     status_code=400, 
                     detail=f"Cannot modify {field} - quote is locked after status moves to Awaiting Advance"
                 )
+    
+    # Process quote_events if provided
+    if "quote_events" in update_data and update_data["quote_events"]:
+        quote_events = []
+        for event in update_data["quote_events"]:
+            event_dict = event if isinstance(event, dict) else event.model_dump()
+            quote_events.append({
+                "id": str(uuid.uuid4()),
+                "event_type": event_dict["event_type"],
+                "event_date": event_dict["event_date"],
+                "venue": event_dict.get("venue") or client.get("venue") or client.get("location"),
+                "photographers": event_dict.get("photographers", 0),
+                "videographers": event_dict.get("videographers", 0),
+                "drone": event_dict.get("drone", False),
+                "led_walls": event_dict.get("led_walls", False),
+                "live_stream": event_dict.get("live_stream", False),
+            })
+        update_data["quote_events"] = quote_events
     
     # Don't allow direct status change through this endpoint
     if "status" in update_data:
