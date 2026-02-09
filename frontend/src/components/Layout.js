@@ -19,6 +19,7 @@ import {
   Camera,
   Eye,
   UserCircle,
+  Building,
 } from "lucide-react";
 
 const Layout = ({ children }) => {
@@ -34,11 +35,13 @@ const Layout = ({ children }) => {
     ? [
         { name: "Dashboard", href: "/", icon: Eye, description: "View-only" },
         { name: "Reports", href: "/reports", icon: BarChart3, description: "Analytics" },
+        { name: "CRM", href: "/crm", icon: Building, description: "Closed Clients" },
         { name: "Users", href: "/users", icon: Users, description: "Manage agents" },
       ]
     : [
         { name: "My Dashboard", href: "/", icon: LayoutDashboard, description: "Sales" },
         { name: "My Reports", href: "/reports", icon: BarChart3, description: "Analytics" },
+        { name: "CRM", href: "/crm", icon: Building, description: "Closed Clients" },
       ];
 
   const handleLogout = () => {
