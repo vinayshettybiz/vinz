@@ -78,6 +78,16 @@ function AppRoutes() {
           </ProtectedRoute>
         }
       />
+      <Route
+        path="/crm"
+        element={
+          <ProtectedRoute>
+            <Layout>
+              <CRMDashboard />
+            </Layout>
+          </ProtectedRoute>
+        }
+      />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
