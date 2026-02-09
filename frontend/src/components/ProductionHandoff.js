@@ -163,6 +163,21 @@ const ProductionHandoff = ({ clientId, clientStatus, isAdmin, clientData }) => {
             <Lock className="w-3 h-3 mr-1" /> Finalized
           </Badge>
         </div>
+        <Button 
+          variant="default" 
+          size="sm" 
+          onClick={downloadProductionPDF}
+          disabled={downloading}
+          className="bg-[#7C9082] hover:bg-[#6B7F70]"
+          data-testid="download-production-pdf-btn"
+        >
+          {downloading ? (
+            <Loader2 className="w-4 h-4 animate-spin mr-2" />
+          ) : (
+            <Download className="w-4 h-4 mr-2" />
+          )}
+          Download Production Sheet
+        </Button>
       </div>
 
       {/* Info Banner */}
