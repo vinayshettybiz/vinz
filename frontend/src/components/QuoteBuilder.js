@@ -40,10 +40,8 @@ import {
   Download,
   FileText,
   Check,
-  X,
   Users,
   Package,
-  CheckCircle,
 } from "lucide-react";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
@@ -52,7 +50,6 @@ const QuoteBuilder = ({ clientId, clientData, isLocked, onUpdate }) => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [eventTypes, setEventTypes] = useState([]);
-  const [resources, setResources] = useState([]);
   const [deliverablesList, setDeliverablesList] = useState([]);
   
   // Quote events state
@@ -69,7 +66,7 @@ const QuoteBuilder = ({ clientId, clientData, isLocked, onUpdate }) => {
     live_stream: false,
   });
   
-  // Deliverables selection state
+  // Deliverables selection state - stores { id: { selected: bool, fields: { fieldId: value } } }
   const [selectedDeliverables, setSelectedDeliverables] = useState({});
 
   useEffect(() => {
@@ -78,10 +75,15 @@ const QuoteBuilder = ({ clientId, clientData, isLocked, onUpdate }) => {
       setQuoteEvents(clientData.quote_events);
     }
     if (clientData?.selected_deliverables) {
-      // Convert array to object for easy checkbox management
+      // Convert array to object for easy management
       const deliverablesMap = {};
       clientData.selected_deliverables.forEach(d => {
-        deliverablesMap[d.id] = { selected: true, customValue: d.customValue || "" };
+        deliverablesMap[d.id] = { 
+          selected: true, 
+          fields: d.fields || {},
+          // Legacy support for old customValue format
+          ...(d.customValue && !d.fields ? { fields: { customValue: d.customValue } } : {})
+        };
       });
       setSelectedDeliverables(deliverablesMap);
     }
@@ -90,13 +92,11 @@ const QuoteBuilder = ({ clientId, clientData, isLocked, onUpdate }) => {
 
   const fetchReferenceData = async () => {
     try {
-      const [eventTypesRes, resourcesRes, deliverablesRes] = await Promise.all([
+      const [eventTypesRes, deliverablesRes] = await Promise.all([
         axios.get(`${API}/reference/quote-event-types`),
-        axios.get(`${API}/reference/quote-resources`),
         axios.get(`${API}/reference/deliverables`),
       ]);
       setEventTypes(eventTypesRes.data.event_types || []);
-      setResources(resourcesRes.data.resources || []);
       setDeliverablesList(deliverablesRes.data.deliverables || []);
     } catch (error) {
       console.error("Error fetching reference data:", error);
@@ -145,38 +145,42 @@ const QuoteBuilder = ({ clientId, clientData, isLocked, onUpdate }) => {
   const toggleDeliverable = (id, checked) => {
     setSelectedDeliverables(prev => ({
       ...prev,
-      [id]: { selected: checked, customValue: prev[id]?.customValue || "" }
+      [id]: { 
+        selected: checked, 
+        fields: prev[id]?.fields || {} 
+      }
     }));
   };
 
-  const updateDeliverableValue = (id, value) => {
+  const updateDeliverableField = (deliverableId, fieldId, value) => {
     setSelectedDeliverables(prev => ({
       ...prev,
-      [id]: { ...prev[id], customValue: value }
+      [deliverableId]: {
+        ...prev[deliverableId],
+        fields: {
+          ...(prev[deliverableId]?.fields || {}),
+          [fieldId]: value
+        }
+      }
     }));
   };
 
   const saveQuote = async () => {
-    if (quoteEvents.length === 0) {
-      toast.error("Please add at least one event to the quote");
-      return;
-    }
-    
-    // Convert selected deliverables to array
-    const deliverables = Object.entries(selectedDeliverables)
-      .filter(([_, v]) => v.selected)
-      .map(([id, data]) => {
-        const deliverableInfo = deliverablesList.find(d => d.id === id);
-        return {
-          id,
-          name: deliverableInfo?.name || id,
-          description: deliverableInfo?.description || "",
-          customValue: data.customValue || ""
-        };
-      });
-    
     setSaving(true);
     try {
+      // Convert selected deliverables to array format
+      const deliverables = Object.entries(selectedDeliverables)
+        .filter(([_, v]) => v.selected)
+        .map(([id, data]) => {
+          const deliverableInfo = deliverablesList.find(d => d.id === id);
+          return {
+            id,
+            name: deliverableInfo?.name || id,
+            description: deliverableInfo?.description || "",
+            fields: data.fields || {}
+          };
+        });
+      
       await axios.put(`${API}/clients/${clientId}`, {
         quote_events: quoteEvents,
         selected_deliverables: deliverables,
@@ -193,15 +197,13 @@ const QuoteBuilder = ({ clientId, clientData, isLocked, onUpdate }) => {
   const downloadQuotePDF = async () => {
     try {
       const response = await axios.get(`${API}/clients/${clientId}/quote-pdf`);
-      const { html_content, client_name } = response.data;
+      const { html_content } = response.data;
       
-      // Open in new window for printing
       const printWindow = window.open('', '_blank');
       printWindow.document.write(html_content);
       printWindow.document.close();
       printWindow.focus();
       
-      // Add print styles
       const style = printWindow.document.createElement('style');
       style.textContent = `
         @media print {
@@ -210,7 +212,6 @@ const QuoteBuilder = ({ clientId, clientData, isLocked, onUpdate }) => {
       `;
       printWindow.document.head.appendChild(style);
       
-      // Trigger print dialog
       setTimeout(() => {
         printWindow.print();
       }, 500);
@@ -229,12 +230,10 @@ const QuoteBuilder = ({ clientId, clientData, isLocked, onUpdate }) => {
     return acc;
   }, {});
 
-  // Calculate total crew for an event
   const getTotalCrew = (event) => {
     return (event.photographers || 0) + (event.videographers || 0);
   };
 
-  // Count selected deliverables
   const selectedDeliverablesCount = Object.values(selectedDeliverables).filter(v => v.selected).length;
 
   if (loading) {
@@ -284,7 +283,7 @@ const QuoteBuilder = ({ clientId, clientData, isLocked, onUpdate }) => {
         </div>
       </div>
 
-      {/* Deliverables Selection */}
+      {/* Deliverables Selection with Dynamic Fields */}
       <Card className="border-gray-100">
         <CardHeader>
           <CardTitle className="text-lg flex items-center gap-2">
@@ -297,57 +296,83 @@ const QuoteBuilder = ({ clientId, clientData, isLocked, onUpdate }) => {
             )}
           </CardTitle>
           <CardDescription>
-            Select the deliverables included in this quote package.
+            Select deliverables and customize the details for this quote.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {deliverablesList.map((deliverable) => (
-              <div 
-                key={deliverable.id}
-                className={`p-4 rounded-lg border transition-colors ${
-                  selectedDeliverables[deliverable.id]?.selected 
-                    ? "bg-purple-50 border-purple-200" 
-                    : "bg-white border-gray-200 hover:border-gray-300"
-                }`}
-              >
-                <div className="flex items-start gap-3">
-                  <Checkbox
-                    id={`del-${deliverable.id}`}
-                    checked={selectedDeliverables[deliverable.id]?.selected || false}
-                    onCheckedChange={(checked) => toggleDeliverable(deliverable.id, checked)}
-                    disabled={isLocked}
-                    className="mt-1"
-                  />
-                  <div className="flex-1">
-                    <Label 
-                      htmlFor={`del-${deliverable.id}`} 
-                      className={`font-medium cursor-pointer ${
-                        selectedDeliverables[deliverable.id]?.selected ? "text-purple-700" : "text-gray-800"
-                      }`}
-                    >
-                      {deliverable.name}
-                    </Label>
-                    <p className="text-sm text-gray-500 mt-1">
-                      {deliverable.description}
-                    </p>
-                    {selectedDeliverables[deliverable.id]?.selected && !isLocked && (
-                      <Input
-                        placeholder="Custom notes (e.g., 700 photos, 5 min film)"
-                        value={selectedDeliverables[deliverable.id]?.customValue || ""}
-                        onChange={(e) => updateDeliverableValue(deliverable.id, e.target.value)}
-                        className="mt-2 text-sm h-8"
-                      />
-                    )}
-                    {selectedDeliverables[deliverable.id]?.selected && isLocked && selectedDeliverables[deliverable.id]?.customValue && (
-                      <p className="text-sm text-purple-600 mt-1">
-                        Note: {selectedDeliverables[deliverable.id].customValue}
+          <div className="space-y-4">
+            {deliverablesList.map((deliverable) => {
+              const isSelected = selectedDeliverables[deliverable.id]?.selected || false;
+              const fieldValues = selectedDeliverables[deliverable.id]?.fields || {};
+              const hasFields = deliverable.fields && deliverable.fields.length > 0;
+              
+              return (
+                <div 
+                  key={deliverable.id}
+                  className={`p-4 rounded-lg border transition-colors ${
+                    isSelected 
+                      ? "bg-purple-50 border-purple-200" 
+                      : "bg-white border-gray-200 hover:border-gray-300"
+                  }`}
+                >
+                  <div className="flex items-start gap-3">
+                    <Checkbox
+                      id={`del-${deliverable.id}`}
+                      checked={isSelected}
+                      onCheckedChange={(checked) => toggleDeliverable(deliverable.id, checked)}
+                      disabled={isLocked}
+                      className="mt-1"
+                    />
+                    <div className="flex-1">
+                      <Label 
+                        htmlFor={`del-${deliverable.id}`} 
+                        className={`font-medium cursor-pointer text-base ${
+                          isSelected ? "text-purple-700" : "text-gray-800"
+                        }`}
+                      >
+                        {deliverable.name}
+                      </Label>
+                      <p className="text-sm text-gray-500 mt-1">
+                        {deliverable.description}
                       </p>
-                    )}
+                      
+                      {/* Dynamic Fields - Show when selected */}
+                      {isSelected && hasFields && !isLocked && (
+                        <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                          {deliverable.fields.map((field) => (
+                            <div key={field.id} className="space-y-1">
+                              <Label className="text-xs text-gray-600">{field.label}</Label>
+                              <Input
+                                type={field.type === "number" ? "number" : "text"}
+                                placeholder={field.placeholder}
+                                value={fieldValues[field.id] || ""}
+                                onChange={(e) => updateDeliverableField(deliverable.id, field.id, e.target.value)}
+                                className="h-9 text-sm"
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      
+                      {/* Show field values when locked */}
+                      {isSelected && hasFields && isLocked && (
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          {deliverable.fields.map((field) => {
+                            const value = fieldValues[field.id];
+                            if (!value) return null;
+                            return (
+                              <Badge key={field.id} variant="outline" className="bg-purple-100 text-purple-700">
+                                {field.label}: {value}
+                              </Badge>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </CardContent>
       </Card>
@@ -372,7 +397,6 @@ const QuoteBuilder = ({ clientId, clientData, isLocked, onUpdate }) => {
             </div>
           ) : (
             <>
-              {/* Resource Allocation Table - Like the PDF format */}
               <div className="overflow-x-auto border rounded-lg">
                 <Table>
                   <TableHeader>
