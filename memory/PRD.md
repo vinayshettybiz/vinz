@@ -55,18 +55,34 @@ Track sales revenue while separating GST amounts (which are a liability, not com
 - Quote locking: quote_events locked after status changes from Potential to Awaiting Advance
 - Add Event modal for easy event creation
 
-### Deliverables Tracker ✅ (NEW - Feb 9, 2026)
-- Available only for Closed clients
-- 6 deliverables tracked:
-  - Timeless Frames (600-800 edited pictures)
-  - Cinematic Wedding Film (4-6 min + reel)
-  - Full Feature Film (60+ min)
-  - Albums (175 pictures, 30-35 leaflets)
+### Deliverables Selection ✅ (NEW - Feb 9, 2026)
+- Part of Quote Builder (selectable during Potential stage)
+- 9 deliverables available with dynamic fields:
+  - Timeless Frames (number of pictures)
+  - Cinematic Wedding Film (duration, number of reels)
+  - Full Feature Film (duration)
+  - Albums (photo count, leaflets, quantity)
   - Personalized Consultation
   - Secure Cloud Access
-- Progress bar showing completion percentage
-- Notes field per deliverable
-- Completion date tracking
+  - Drone Coverage (events covered)
+  - Live Streaming (platform, events)
+  - LED Wall (size, events)
+- Custom deliverables support (free text)
+- Locked after quote moves to Awaiting Advance
+
+### Production Handoff View ✅ (NEW - Feb 9, 2026)
+- Read-only view available only for **Closed** clients
+- Shows finalized quote data for production team reference
+- Components:
+  - **Client Summary:** Client name, primary event date, location, total events
+  - **Events & Resource Allocation Table:** Same format as Quote Builder with LIGHTBUCKET PRODUCTIONS header
+    - Date columns, venue row, event types (green highlighted)
+    - Photographer/Videographer counts with checkmarks
+    - Drone, LED Walls, Live Stream boolean checkmarks
+    - Total Crew row
+  - **Finalized Deliverables:** List of selected deliverables with field values
+  - **Equipment Requirements:** Drone Coverage, LED Walls, Live Streaming with event associations
+- For non-Closed clients: Shows locked message with current status badge
 
 ### Payment Tracking ✅
 - Payment stages: Advance, 2nd Payment, Final Payment
