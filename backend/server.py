@@ -2481,7 +2481,12 @@ async def generate_quote_pdf(client_id: str, current_user: dict = Depends(get_cu
     }
 
 def generate_quote_html(client: dict, quote_events: list) -> str:
-    """Generate HTML content for the quotation"""
+    """Generate professional HTML quotation matching Lightbucket format"""
+    from datetime import datetime
+    
+    # Get current date for the quote
+    quote_date = datetime.now().strftime("%d %B %Y")
+    
     # Group events by date
     events_by_date = {}
     for event in quote_events:
@@ -2490,124 +2495,332 @@ def generate_quote_html(client: dict, quote_events: list) -> str:
             events_by_date[date] = []
         events_by_date[date].append(event)
     
-    # Build table rows
-    table_rows = ""
-    dates_row = "<th>Dates</th>"
-    venue_row = "<tr><td><strong>Venue</strong></td>"
-    event_row = "<tr><td><strong>Event</strong></td>"
-    photographers_row = "<tr><td>Team of Photographers</td>"
-    videographers_row = "<tr><td>Team of Videographers</td>"
-    drone_row = "<tr><td>Drone</td>"
-    led_row = "<tr><td>LED Walls</td>"
-    live_stream_row = "<tr><td>Live Stream</td>"
-    total_crew_row = "<tr><td><strong>Total Crew</strong></td>"
+    # Format dates nicely
+    def format_date(date_str):
+        try:
+            from datetime import datetime
+            dt = datetime.strptime(date_str, "%Y-%m-%d")
+            day = dt.day
+            suffix = 'th' if 11 <= day <= 13 else {1: 'st', 2: 'nd', 3: 'rd'}.get(day % 10, 'th')
+            return dt.strftime(f"{day}{suffix} %B")
+        except:
+            return date_str
     
-    for date, events in sorted(events_by_date.items()):
-        colspan = len(events)
-        dates_row += f'<th colspan="{colspan}">{date}</th>'
-        venue_name = events[0].get("venue") or client.get("venue") or client.get("location", "")
-        venue_row += f'<td colspan="{colspan}" style="text-align:center">{venue_name}</td>'
+    # Build resource allocation table
+    resource_table_html = ""
+    if quote_events:
+        # Header row with dates
+        date_headers = ""
+        for date in sorted(events_by_date.keys()):
+            events = events_by_date[date]
+            formatted_date = format_date(date)
+            date_headers += f'<th colspan="{len(events)}" style="background:#4a5568;color:white;padding:12px;text-align:center;border:1px solid #2d3748;">{formatted_date}</th>'
         
-        for event in events:
-            event_row += f'<td style="text-align:center">{event.get("event_type", "")}</td>'
-            
-            p_count = event.get("photographers", 0)
-            v_count = event.get("videographers", 0)
-            total = p_count + v_count
-            
-            photographers_row += f'<td style="text-align:center">{f"✓ ({p_count})" if p_count > 0 else "-"}</td>'
-            videographers_row += f'<td style="text-align:center">{f"✓ ({v_count})" if v_count > 0 else "-"}</td>'
-            drone_row += f'<td style="text-align:center">{"✓" if event.get("drone") else "-"}</td>'
-            led_row += f'<td style="text-align:center">{"✓" if event.get("led_walls") else "-"}</td>'
-            live_stream_row += f'<td style="text-align:center">{"✓" if event.get("live_stream") else "-"}</td>'
-            total_crew_row += f'<td style="text-align:center"><strong>{total}</strong></td>'
+        # Venue row
+        venue_cells = ""
+        for date in sorted(events_by_date.keys()):
+            events = events_by_date[date]
+            venue_name = events[0].get("venue") or client.get("venue") or client.get("location", "")
+            venue_cells += f'<td colspan="{len(events)}" style="background:#edf2f7;padding:10px;text-align:center;font-weight:bold;border:1px solid #e2e8f0;">{venue_name}</td>'
+        
+        # Event row
+        event_cells = ""
+        for date in sorted(events_by_date.keys()):
+            for event in events_by_date[date]:
+                event_cells += f'<td style="background:#c6f6d5;padding:10px;text-align:center;font-weight:600;border:1px solid #9ae6b4;">{event.get("event_type", "")}</td>'
+        
+        # Resource rows
+        def build_resource_row(label, key, is_count=True):
+            cells = ""
+            for date in sorted(events_by_date.keys()):
+                for event in events_by_date[date]:
+                    value = event.get(key, 0 if is_count else False)
+                    if is_count:
+                        cell_content = f'✓ ({value})' if value > 0 else '-'
+                    else:
+                        cell_content = '✓' if value else '-'
+                    cells += f'<td style="padding:10px;text-align:center;border:1px solid #e2e8f0;">{cell_content}</td>'
+            return f'<tr><td style="padding:10px;font-weight:500;border:1px solid #e2e8f0;background:#f7fafc;">{label}</td>{cells}</tr>'
+        
+        # Total crew row
+        total_cells = ""
+        for date in sorted(events_by_date.keys()):
+            for event in events_by_date[date]:
+                total = (event.get("photographers", 0) or 0) + (event.get("videographers", 0) or 0)
+                total_cells += f'<td style="padding:10px;text-align:center;font-weight:bold;border:1px solid #e2e8f0;background:#edf2f7;">{total}</td>'
+        
+        resource_table_html = f'''
+        <table style="width:100%;border-collapse:collapse;margin:20px 0;">
+            <thead>
+                <tr>
+                    <th style="background:#2d3748;color:white;padding:12px;text-align:left;border:1px solid #2d3748;width:200px;">LIGHTBUCKET PRODUCTIONS</th>
+                    {date_headers}
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td style="padding:10px;font-weight:600;border:1px solid #e2e8f0;background:#f7fafc;">Venue</td>
+                    {venue_cells}
+                </tr>
+                <tr>
+                    <td style="padding:10px;font-weight:600;border:1px solid #e2e8f0;background:#f7fafc;">Event</td>
+                    {event_cells}
+                </tr>
+                {build_resource_row("Team of Photographers", "photographers", True)}
+                {build_resource_row("Team of Videographers", "videographers", True)}
+                {build_resource_row("Drone", "drone", False)}
+                {build_resource_row("LED Walls", "led_walls", False)}
+                {build_resource_row("Live Stream", "live_stream", False)}
+                <tr>
+                    <td style="padding:10px;font-weight:bold;border:1px solid #e2e8f0;background:#edf2f7;">Total Crew</td>
+                    {total_cells}
+                </tr>
+            </tbody>
+        </table>
+        '''
     
-    venue_row += "</tr>"
-    event_row += "</tr>"
-    photographers_row += "</tr>"
-    videographers_row += "</tr>"
-    drone_row += "</tr>"
-    led_row += "</tr>"
-    live_stream_row += "</tr>"
-    total_crew_row += "</tr>"
-    
-    # Build deliverables section with dynamic fields
+    # Build deliverables table
     selected_deliverables = client.get("selected_deliverables", [])
     deliverables_html = ""
     if selected_deliverables:
-        deliverables_html = """
-        <h3 style="margin-top: 30px; color: #333;">Deliverables Included</h3>
-        <ul style="list-style-type: none; padding: 0;">
-        """
-        for d in selected_deliverables:
-            # Build field details string
+        deliverables_rows = ""
+        for idx, d in enumerate(selected_deliverables, 1):
             fields = d.get('fields', {})
-            field_details = []
-            for field_id, value in fields.items():
-                if value:
-                    # Convert field_id to readable label
-                    label = field_id.replace('_', ' ').title()
-                    field_details.append(f"{label}: {value}")
+            details_parts = []
             
-            field_html = ""
-            if field_details:
-                field_html = f"<br><span style='color: #7C9082; font-size: 0.9em;'>{', '.join(field_details)}</span>"
+            # Build detailed description from fields
+            if fields.get('photo_count'):
+                details_parts.append(f"{fields['photo_count']} edited pictures, color-graded to perfection from the wedding festivities - including portraits, thematic shoots, capturing the essence of celebration.")
+            if fields.get('duration'):
+                details_parts.append(f"{fields['duration']} cinematic film tailored to your love story, encompassing the whole event.")
+            if fields.get('reels'):
+                reels = fields['reels']
+                details_parts.append(f"{reels} beautifully crafted reel{'s' if int(reels) > 1 else ''} [the theme & concept will be decided during the creative process]")
+            if fields.get('leaflets'):
+                photos = fields.get('photo_count', '175')
+                leaflets = fields['leaflets']
+                albums = fields.get('quantity', '1')
+                details_parts.append(f"{albums} Signature Lightbucket Productions album with {photos} pictures [{leaflets} leaflets]")
+            if fields.get('platform'):
+                details_parts.append(f"Live streaming on {fields['platform']}")
+            if fields.get('size'):
+                details_parts.append(f"LED Wall size: {fields['size']}")
+            if fields.get('events'):
+                details_parts.append(f"Events covered: {fields['events']}")
             
-            deliverables_html += f"""
-            <li style="padding: 10px 0; border-bottom: 1px solid #eee;">
-                ✓ <strong>{d.get('name', '')}</strong>
-                {field_html}
-                <br><span style="color: #666; font-size: 0.85em;">{d.get('description', '')}</span>
-            </li>
-            """
-        deliverables_html += "</ul>"
+            # If no field details, use default description
+            if not details_parts:
+                details_parts.append(d.get('description', ''))
+            
+            details_html = "<br>".join([f"{i+1}. {part}" for i, part in enumerate(details_parts)]) if len(details_parts) > 1 else details_parts[0] if details_parts else d.get('description', '')
+            
+            deliverables_rows += f'''
+            <tr style="{'background:#f7fafc;' if idx % 2 == 0 else ''}">
+                <td style="padding:12px;border:1px solid #e2e8f0;text-align:center;font-weight:bold;">{idx}</td>
+                <td style="padding:12px;border:1px solid #e2e8f0;font-weight:600;">{d.get('name', '')}</td>
+                <td style="padding:12px;border:1px solid #e2e8f0;">{details_html}</td>
+            </tr>
+            '''
+        
+        deliverables_html = f'''
+        <h2 style="color:#2d3748;margin-top:40px;margin-bottom:20px;font-size:1.5rem;">Deliverables :</h2>
+        <table style="width:100%;border-collapse:collapse;">
+            <thead>
+                <tr>
+                    <th style="background:#4a5568;color:white;padding:12px;text-align:center;border:1px solid #2d3748;width:50px;">#</th>
+                    <th style="background:#4a5568;color:white;padding:12px;text-align:left;border:1px solid #2d3748;width:200px;">Deliverable</th>
+                    <th style="background:#4a5568;color:white;padding:12px;text-align:left;border:1px solid #2d3748;">Details</th>
+                </tr>
+            </thead>
+            <tbody>
+                {deliverables_rows}
+            </tbody>
+        </table>
+        '''
     
-    html = f"""
+    # Format the quoted amount
+    quoted_amount = client.get("quoted_amount", 0)
+    formatted_amount = f"₹ {quoted_amount:,.0f}".replace(",", ",")
+    
+    # Build the complete HTML
+    html = f'''
+    <!DOCTYPE html>
     <html>
     <head>
+        <meta charset="UTF-8">
         <style>
-            body {{ font-family: Arial, sans-serif; padding: 20px; }}
-            h1 {{ text-align: center; color: #333; }}
-            .header {{ background: #333; color: white; padding: 10px; text-align: center; }}
-            table {{ width: 100%; border-collapse: collapse; margin-top: 20px; }}
-            th, td {{ border: 1px solid #ddd; padding: 12px 8px; }}
-            th {{ background: #666; color: white; }}
-            .dates-row th {{ background: #888; }}
-            .venue-row td {{ background: #e8f4f8; font-weight: bold; }}
-            .event-row td {{ background: #d4edda; }}
+            @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap');
+            
+            * {{
+                margin: 0;
+                padding: 0;
+                box-sizing: border-box;
+            }}
+            
+            body {{
+                font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+                color: #2d3748;
+                line-height: 1.6;
+                background: white;
+            }}
+            
+            .page {{
+                max-width: 900px;
+                margin: 0 auto;
+                padding: 40px;
+                page-break-after: always;
+            }}
+            
+            .header {{
+                text-align: center;
+                margin-bottom: 40px;
+                padding-bottom: 20px;
+                border-bottom: 2px solid #7C9082;
+            }}
+            
+            .logo {{
+                font-family: 'Playfair Display', serif;
+                font-size: 2rem;
+                font-weight: 700;
+                color: #2d3748;
+                margin-bottom: 5px;
+            }}
+            
+            .tagline {{
+                font-style: italic;
+                color: #718096;
+                margin-bottom: 10px;
+            }}
+            
+            .website {{
+                color: #7C9082;
+                font-size: 0.9rem;
+            }}
+            
+            .quote-title {{
+                font-family: 'Playfair Display', serif;
+                font-size: 2.5rem;
+                text-align: center;
+                color: #2d3748;
+                margin: 30px 0;
+            }}
+            
+            .client-info {{
+                background: #f7fafc;
+                padding: 20px;
+                border-radius: 8px;
+                margin-bottom: 30px;
+            }}
+            
+            .client-info p {{
+                margin: 8px 0;
+            }}
+            
+            .client-info strong {{
+                color: #4a5568;
+                min-width: 150px;
+                display: inline-block;
+            }}
+            
+            .section-title {{
+                font-family: 'Playfair Display', serif;
+                font-size: 1.5rem;
+                color: #2d3748;
+                margin: 40px 0 20px;
+                padding-bottom: 10px;
+                border-bottom: 1px solid #e2e8f0;
+            }}
+            
+            .costing {{
+                background: linear-gradient(135deg, #7C9082 0%, #5a6b5f 100%);
+                color: white;
+                padding: 30px;
+                border-radius: 8px;
+                text-align: center;
+                margin-top: 40px;
+            }}
+            
+            .costing-title {{
+                font-size: 1.2rem;
+                margin-bottom: 15px;
+                opacity: 0.9;
+            }}
+            
+            .costing-amount {{
+                font-family: 'Playfair Display', serif;
+                font-size: 2.5rem;
+                font-weight: 700;
+            }}
+            
+            .costing-note {{
+                font-size: 0.9rem;
+                margin-top: 10px;
+                opacity: 0.8;
+            }}
+            
+            .footer {{
+                text-align: center;
+                margin-top: 40px;
+                padding-top: 20px;
+                border-top: 1px solid #e2e8f0;
+                color: #718096;
+                font-size: 0.9rem;
+            }}
+            
+            @media print {{
+                body {{
+                    -webkit-print-color-adjust: exact;
+                    print-color-adjust: exact;
+                }}
+                .page {{
+                    padding: 20px;
+                }}
+            }}
         </style>
     </head>
     <body>
-        <h1>QUOTATION</h1>
-        <div class="header">
-            <h2>LIGHTBUCKET PRODUCTIONS</h2>
+        <div class="page">
+            <!-- Header -->
+            <div class="header">
+                <div class="logo">LIGHTBUCKET PRODUCTIONS</div>
+                <div class="tagline">"Crafting memories, one love at a time."</div>
+                <div class="website">www.lightbucketproductions.com</div>
+            </div>
+            
+            <!-- Quote Title -->
+            <h1 class="quote-title">QUOTATION</h1>
+            
+            <!-- Client Information -->
+            <div class="client-info">
+                <p><strong>Client:</strong> {client.get("customer_name", "")}</p>
+                <p><strong>Event Date:</strong> {format_date(client.get("event_date", ""))}</p>
+                <p><strong>Location:</strong> {client.get("location", "")}</p>
+                <p><strong>Venue:</strong> {client.get("venue", "") or client.get("location", "")}</p>
+                <p><strong>Quote Date:</strong> {quote_date}</p>
+            </div>
+            
+            <!-- Resource Allocation Table -->
+            {resource_table_html}
+            
+            <!-- Deliverables Section -->
+            {deliverables_html}
+            
+            <!-- Costing Section -->
+            <div class="costing">
+                <div class="costing-title">Our comprehensive wedding package, including all premium services and deliverables, is priced at</div>
+                <div class="costing-amount">{formatted_amount}</div>
+                <div class="costing-note">(excluding GST)</div>
+                <div class="costing-note" style="margin-top:15px;">*Customization options are available upon request</div>
+            </div>
+            
+            <!-- Footer -->
+            <div class="footer">
+                <p>www.lightbucketproductions.com | {quote_date}</p>
+            </div>
         </div>
-        <p><strong>Client:</strong> {client.get("customer_name", "")}</p>
-        <p><strong>Primary Event Date:</strong> {client.get("event_date", "")}</p>
-        <p><strong>Location:</strong> {client.get("location", "")}</p>
-        
-        <table>
-            <thead>
-                <tr class="dates-row">{dates_row}</tr>
-            </thead>
-            <tbody>
-                {venue_row}
-                {event_row}
-                {photographers_row}
-                {videographers_row}
-                {drone_row}
-                {led_row}
-                {live_stream_row}
-                {total_crew_row}
-            </tbody>
-        </table>
-        
-        {deliverables_html}
-        
-        <p style="margin-top: 30px;"><strong>Quoted Amount:</strong> ₹{client.get("quoted_amount", 0):,.0f}</p>
     </body>
     </html>
-    """
+    '''
     return html
 
 # Include router and middleware
