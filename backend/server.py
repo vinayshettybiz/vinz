@@ -628,12 +628,29 @@ async def create_client(client: ClientCreate, current_user: dict = Depends(requi
     
     totals = await calculate_client_totals(client_id, client.quoted_amount, client.gst_applicable_amount)
     
+    # Process quote events with resource allocation
+    quote_events = []
+    if client.quote_events:
+        for event in client.quote_events:
+            quote_events.append({
+                "id": str(uuid.uuid4()),
+                "event_type": event.event_type,
+                "event_date": event.event_date,
+                "venue": event.venue or client.venue or client.location,
+                "photographers": event.photographers,
+                "videographers": event.videographers,
+                "drone": event.drone,
+                "led_walls": event.led_walls,
+                "live_stream": event.live_stream,
+            })
+    
     client_doc = {
         "id": client_id,
         "customer_name": client.customer_name,
         "event_date": client.event_date,
         "events": client.events,
         "location": client.location,
+        "venue": client.venue,
         "email": client.email,
         "phone": client.phone,
         "quoted_amount": client.quoted_amount,
@@ -645,6 +662,8 @@ async def create_client(client: ClientCreate, current_user: dict = Depends(requi
         "lost_reason": None,
         "production_approval": None,
         "quote_locked": False,  # Quote editable until Awaiting Advance
+        "quote_events": quote_events,
+        "deliverables": [],  # Will be populated after Closed
         "created_at": now,
         "updated_at": now,
         **totals
