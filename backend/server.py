@@ -188,6 +188,87 @@ EVENT_TYPES = [
     "Pellikuduku",
     "Wedding",
     "Reception",
+
+# ==================== EXTERNAL CRM SYNC ====================
+
+async def sync_client_to_external_crm(client_data: dict) -> dict:
+    """
+    Sync client details to external CRM when status changes to 'Closed'.
+    Maps deliverables to services_offered format expected by the CRM.
+    """
+    # Map deliverables to services_offered format
+    services_offered = []
+    deliverables = client_data.get("selected_deliverables", [])
+    
+    # Mapping from our deliverable IDs to CRM service names
+    deliverable_to_service_map = {
+        "timeless_frames": "Candid Photography",
+        "cinematic_wedding_film": "Candid Film",
+        "full_feature_film": "Feature Film",
+        "albums": "Premium Album",
+        "personalized_consultation": "Consultation",
+        "secure_cloud_access": "Cloud Access",
+        "drone_coverage": "Drone",
+        "live_streaming": "Live Streaming",
+        "led_wall": "LED Wall",
+    }
+    
+    for d in deliverables:
+        deliverable_id = d.get("id", "")
+        deliverable_name = d.get("name", "")
+        
+        # Check if it's a custom deliverable
+        if deliverable_id.startswith("custom_"):
+            services_offered.append({"service_name": deliverable_name})
+        else:
+            # Map to CRM service name
+            service_name = deliverable_to_service_map.get(deliverable_id, deliverable_name)
+            services_offered.append({"service_name": service_name})
+        
+        # Add reels as separate services if specified
+        if deliverable_id == "cinematic_wedding_film":
+            fields = d.get("fields", {})
+            reels_count = fields.get("reels", 0)
+            if reels_count:
+                try:
+                    for i in range(int(reels_count)):
+                        services_offered.append({"service_name": f"Reel {i+1}"})
+                except:
+                    pass
+    
+    # Build the CRM payload - NO PRICING DATA
+    crm_payload = {
+        "client_id": client_data.get("id"),
+        "customer_name": client_data.get("customer_name", ""),
+        "event_date": client_data.get("event_date", ""),
+        "events": client_data.get("events", "Wedding"),
+        "phone": client_data.get("phone", ""),
+        "email": client_data.get("email", ""),
+        "location": client_data.get("location", ""),
+        "sales_agent_name": client_data.get("sales_agent_name", ""),
+        "status": "Confirmed",
+        "payment_pending": False,  # They've paid advance
+        "services_offered": services_offered
+    }
+    
+    # Send to external CRM
+    try:
+        async with httpx.AsyncClient(timeout=30.0) as http_client:
+            response = await http_client.post(
+                EXTERNAL_CRM_ENDPOINT,
+                json=crm_payload,
+                headers={"Content-Type": "application/json"}
+            )
+            
+            if response.status_code in [200, 201]:
+                logger.info(f"Successfully synced client {client_data.get('id')} to external CRM")
+                return {"success": True, "message": "Client synced to CRM", "crm_response": response.json()}
+            else:
+                logger.error(f"CRM sync failed: {response.status_code} - {response.text}")
+                return {"success": False, "error": f"CRM returned {response.status_code}", "details": response.text}
+    except Exception as e:
+        logger.error(f"CRM sync error: {str(e)}")
+        return {"success": False, "error": str(e)}
     "Beegruoota",
     "House Ritual",
     "Engagement",
