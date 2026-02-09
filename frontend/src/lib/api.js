@@ -56,6 +56,7 @@ export const clientAPI = {
   create: (data) => api.post('/clients', data),
   update: (id, data) => api.put(`/clients/${id}`, data),
   delete: (id) => api.delete(`/clients/${id}`),
+  getImportConfig: () => api.get('/clients/import/config'),
 };
 
 // Photo Task APIs
