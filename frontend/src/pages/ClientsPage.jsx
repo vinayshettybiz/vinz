@@ -474,6 +474,131 @@ export default function ClientsPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      {/* Sales Integration Dialog */}
+      <Dialog open={showIntegrationDialog} onOpenChange={setShowIntegrationDialog}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Link2 className="w-5 h-5 text-primary" />
+              Sales Dashboard Integration
+            </DialogTitle>
+          </DialogHeader>
+          
+          <div className="space-y-6">
+            <p className="text-sm text-muted-foreground">
+              Use these credentials to configure your Sales Dashboard to automatically sync client data to this CRM.
+            </p>
+
+            {integrationConfig && (
+              <div className="space-y-4">
+                {/* API Endpoint */}
+                <div className="space-y-2">
+                  <Label className="text-xs text-muted-foreground">API Endpoint</Label>
+                  <div className="flex items-center gap-2">
+                    <code className="flex-1 p-3 bg-secondary rounded-md text-sm font-mono break-all">
+                      {window.location.origin}/api/clients/import
+                    </code>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => copyToClipboard(`${window.location.origin}/api/clients/import`, 'endpoint')}
+                    >
+                      {copiedField === 'endpoint' ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                    </Button>
+                  </div>
+                </div>
+
+                {/* API Key */}
+                <div className="space-y-2">
+                  <Label className="text-xs text-muted-foreground">API Key (X-API-Key Header)</Label>
+                  <div className="flex items-center gap-2">
+                    <code className="flex-1 p-3 bg-secondary rounded-md text-sm font-mono break-all">
+                      {integrationConfig.api_key}
+                    </code>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => copyToClipboard(integrationConfig.api_key, 'apikey')}
+                    >
+                      {copiedField === 'apikey' ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                    </Button>
+                  </div>
+                </div>
+
+                {/* Method */}
+                <div className="space-y-2">
+                  <Label className="text-xs text-muted-foreground">HTTP Method</Label>
+                  <code className="block p-3 bg-secondary rounded-md text-sm font-mono">
+                    POST
+                  </code>
+                </div>
+
+                {/* Sample Payload */}
+                <div className="space-y-2">
+                  <Label className="text-xs text-muted-foreground">Sample Request Payload</Label>
+                  <pre className="p-3 bg-secondary rounded-md text-xs font-mono overflow-x-auto max-h-48">
+{`{
+  "client_id": "SALES-001",
+  "customer_name": "John & Jane",
+  "event_date": "2026-03-15",
+  "events": "Wedding",
+  "phone": "9876543210",
+  "email": "john@example.com",
+  "location": "Mumbai",
+  "sales_agent_name": "Amit",
+  "status": "Confirmed",
+  "payment_pending": true,
+  "services_offered": [
+    {"service_name": "Candid Photography"},
+    {"service_name": "Candid Film"},
+    {"service_name": "Premium Album"}
+  ]
+}`}
+                  </pre>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="w-full"
+                    onClick={() => copyToClipboard(JSON.stringify({
+                      client_id: "SALES-001",
+                      customer_name: "John & Jane",
+                      event_date: "2026-03-15",
+                      events: "Wedding",
+                      phone: "9876543210",
+                      email: "john@example.com",
+                      location: "Mumbai",
+                      sales_agent_name: "Amit",
+                      status: "Confirmed",
+                      payment_pending: true,
+                      services_offered: [
+                        {service_name: "Candid Photography"},
+                        {service_name: "Candid Film"},
+                        {service_name: "Premium Album"}
+                      ]
+                    }, null, 2), 'payload')}
+                  >
+                    {copiedField === 'payload' ? <Check className="w-4 h-4 mr-2" /> : <Copy className="w-4 h-4 mr-2" />}
+                    Copy Sample Payload
+                  </Button>
+                </div>
+
+                <div className="p-4 bg-amber-500/10 border border-amber-500/20 rounded-lg">
+                  <p className="text-sm text-amber-400">
+                    <strong>Note:</strong> When a client is synced, the system automatically creates an HDD record and determines deliverables based on services offered.
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowIntegrationDialog(false)}>
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
