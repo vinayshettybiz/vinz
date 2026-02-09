@@ -277,6 +277,7 @@ class ClientResponse(BaseModel):
     event_date: str
     events: str
     location: str
+    venue: Optional[str] = None
     email: str
     phone: str
     quoted_amount: float
@@ -295,6 +296,8 @@ class ClientResponse(BaseModel):
     lost_reason: Optional[str]
     production_approval: Optional[str]  # For "super busy" reason
     quote_locked: bool
+    quote_events: Optional[List[dict]] = None  # Events with resource allocation
+    deliverables: Optional[List[dict]] = None  # Deliverables checklist (for Closed status)
     created_at: datetime
     updated_at: datetime
 
@@ -303,6 +306,7 @@ class ClientUpdate(BaseModel):
     event_date: Optional[str] = None
     events: Optional[str] = None
     location: Optional[str] = None
+    venue: Optional[str] = None
     email: Optional[EmailStr] = None
     phone: Optional[str] = None
     quoted_amount: Optional[float] = None
@@ -311,6 +315,7 @@ class ClientUpdate(BaseModel):
     status: Optional[str] = None
     lost_reason: Optional[str] = None
     production_approval: Optional[str] = None
+    quote_events: Optional[List[QuoteEventCreate]] = None
 
 class StatusChangeRequest(BaseModel):
     status: str
