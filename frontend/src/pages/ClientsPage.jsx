@@ -30,7 +30,7 @@ import {
   TableHeader,
   TableRow,
 } from '../components/ui/table';
-import { Plus, Search, Pencil, Trash2, Eye } from 'lucide-react';
+import { Plus, Search, Pencil, Trash2, Eye, Link2, Copy, Check } from 'lucide-react';
 import { formatDate, statusLabels, eventTypes, cn } from '../lib/utils';
 import { toast } from 'sonner';
 import { DatePicker } from '../components/ui/date-picker';
