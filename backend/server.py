@@ -2759,16 +2759,11 @@ def generate_quote_html(client: dict, quote_events: list) -> str:
         </table>
         '''
     
-    # Image URLs for the quote
-    cover_image = "https://static.prod-images.emergentagent.com/jobs/adcc8974-5c14-4d4e-8de6-c97a66d139af/images/ac057f36683d2d56f145dec1d06111333ad308e924da9d9324535d58ba99ed25.png"
-    couple_image = "https://static.prod-images.emergentagent.com/jobs/adcc8974-5c14-4d4e-8de6-c97a66d139af/images/a5a518c4d7953eff405461e0d8c053d1c255ed53a32d29633c528fb0c917c596.png"
-    details_image = "https://static.prod-images.emergentagent.com/jobs/adcc8974-5c14-4d4e-8de6-c97a66d139af/images/fc8dcd802ff77fedf657592d3892a4813af4cfbf1d00bedf3f99cc04a93d3761.png"
-    
     # Format the quoted amount
     quoted_amount = client.get("quoted_amount", 0)
     formatted_amount = f"₹ {quoted_amount:,.0f}".replace(",", ",")
     
-    # Build the complete HTML
+    # Build the complete HTML - Clean professional format
     html = f'''
     <!DOCTYPE html>
     <html>
@@ -2790,62 +2785,22 @@ def generate_quote_html(client: dict, quote_events: list) -> str:
                 background: white;
             }}
             
-            .cover-page {{
-                position: relative;
-                height: 100vh;
-                display: flex;
-                flex-direction: column;
-                justify-content: center;
-                align-items: center;
-                background: linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.5)), url('{cover_image}');
-                background-size: cover;
-                background-position: center;
-                color: white;
-                text-align: center;
-                page-break-after: always;
-            }}
-            
-            .cover-logo {{
-                font-family: 'Playfair Display', serif;
-                font-size: 3rem;
-                font-weight: 700;
-                letter-spacing: 3px;
-                margin-bottom: 10px;
-                text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
-            }}
-            
-            .cover-tagline {{
-                font-style: italic;
-                font-size: 1.3rem;
-                opacity: 0.9;
-                margin-bottom: 30px;
-            }}
-            
-            .cover-client {{
-                font-family: 'Playfair Display', serif;
-                font-size: 2rem;
-                margin-top: 50px;
-                border-top: 1px solid rgba(255,255,255,0.5);
-                padding-top: 30px;
-            }}
-            
             .page {{
                 max-width: 900px;
                 margin: 0 auto;
                 padding: 40px;
-                page-break-after: always;
             }}
             
             .header {{
                 text-align: center;
-                margin-bottom: 30px;
+                margin-bottom: 40px;
                 padding-bottom: 20px;
                 border-bottom: 2px solid #7C9082;
             }}
             
             .logo {{
                 font-family: 'Playfair Display', serif;
-                font-size: 1.8rem;
+                font-size: 2rem;
                 font-weight: 700;
                 color: #2d3748;
                 margin-bottom: 5px;
@@ -2854,40 +2809,36 @@ def generate_quote_html(client: dict, quote_events: list) -> str:
             .tagline {{
                 font-style: italic;
                 color: #718096;
-                font-size: 0.9rem;
+                margin-bottom: 10px;
             }}
             
-            .section-image {{
-                width: 100%;
-                max-height: 300px;
-                object-fit: cover;
-                border-radius: 8px;
-                margin: 20px 0;
+            .website {{
+                color: #7C9082;
+                font-size: 0.9rem;
             }}
             
             .quote-title {{
                 font-family: 'Playfair Display', serif;
-                font-size: 2rem;
+                font-size: 2.5rem;
                 text-align: center;
                 color: #2d3748;
-                margin: 20px 0;
+                margin: 30px 0;
             }}
             
             .client-info {{
                 background: #f7fafc;
                 padding: 20px;
                 border-radius: 8px;
-                margin-bottom: 20px;
+                margin-bottom: 30px;
             }}
             
             .client-info p {{
-                margin: 6px 0;
-                font-size: 0.95rem;
+                margin: 8px 0;
             }}
             
             .client-info strong {{
                 color: #4a5568;
-                min-width: 120px;
+                min-width: 150px;
                 display: inline-block;
             }}
             
@@ -2897,62 +2848,40 @@ def generate_quote_html(client: dict, quote_events: list) -> str:
                 padding: 30px;
                 border-radius: 8px;
                 text-align: center;
-                margin-top: 30px;
+                margin-top: 40px;
             }}
             
             .costing-title {{
-                font-size: 1rem;
-                margin-bottom: 10px;
+                font-size: 1.1rem;
+                margin-bottom: 15px;
                 opacity: 0.9;
             }}
             
             .costing-amount {{
                 font-family: 'Playfair Display', serif;
-                font-size: 2.2rem;
+                font-size: 2.5rem;
                 font-weight: 700;
             }}
             
             .costing-note {{
-                font-size: 0.85rem;
-                margin-top: 8px;
+                font-size: 0.9rem;
+                margin-top: 10px;
                 opacity: 0.8;
             }}
             
             .footer {{
                 text-align: center;
-                margin-top: 30px;
-                padding-top: 15px;
+                margin-top: 40px;
+                padding-top: 20px;
                 border-top: 1px solid #e2e8f0;
                 color: #718096;
-                font-size: 0.85rem;
-            }}
-            
-            .about-section {{
-                margin: 30px 0;
-                padding: 25px;
-                background: #f7fafc;
-                border-radius: 8px;
-                border-left: 4px solid #7C9082;
-            }}
-            
-            .about-section h3 {{
-                font-family: 'Playfair Display', serif;
-                color: #2d3748;
-                margin-bottom: 15px;
-            }}
-            
-            .about-section p {{
-                color: #4a5568;
-                font-size: 0.95rem;
+                font-size: 0.9rem;
             }}
             
             @media print {{
                 body {{
                     -webkit-print-color-adjust: exact;
                     print-color-adjust: exact;
-                }}
-                .cover-page {{
-                    height: 100vh;
                 }}
                 .page {{
                     padding: 20px;
@@ -2961,42 +2890,18 @@ def generate_quote_html(client: dict, quote_events: list) -> str:
         </style>
     </head>
     <body>
-        <!-- Cover Page -->
-        <div class="cover-page">
-            <div class="cover-logo">LIGHTBUCKET PRODUCTIONS</div>
-            <div class="cover-tagline">"Crafting memories, one love at a time."</div>
-            <div class="cover-client">Quotation for {client.get("customer_name", "")}</div>
-        </div>
-        
-        <!-- About Page -->
         <div class="page">
+            <!-- Header -->
             <div class="header">
                 <div class="logo">LIGHTBUCKET PRODUCTIONS</div>
-                <div class="tagline">www.lightbucketproductions.com</div>
+                <div class="tagline">"Crafting memories, one love at a time."</div>
+                <div class="website">www.lightbucketproductions.com</div>
             </div>
             
-            <img src="{couple_image}" class="section-image" alt="Wedding couple" />
-            
-            <div class="about-section">
-                <h3>About Us</h3>
-                <p>We are not just photographers and videographers; we are storytellers who believe in weaving captivating narratives. Our experienced team brings together technical expertise, creative vision, and a deep understanding of the cultural nuances of each celebration.</p>
-                <p style="margin-top: 15px;">With state-of-the-art equipment and a commitment to excellence, we ensure every frame captures the emotion, beauty, and love that defines your special day.</p>
-            </div>
-            
-            <div class="footer">
-                <p>www.lightbucketproductions.com | {quote_date}</p>
-            </div>
-        </div>
-        
-        <!-- Quotation Page -->
-        <div class="page">
-            <div class="header">
-                <div class="logo">LIGHTBUCKET PRODUCTIONS</div>
-                <div class="tagline">www.lightbucketproductions.com</div>
-            </div>
-            
+            <!-- Quote Title -->
             <h1 class="quote-title">QUOTATION</h1>
             
+            <!-- Client Information -->
             <div class="client-info">
                 <p><strong>Client:</strong> {client.get("customer_name", "")}</p>
                 <p><strong>Event Date:</strong> {format_date(client.get("event_date", ""))}</p>
@@ -3005,22 +2910,13 @@ def generate_quote_html(client: dict, quote_events: list) -> str:
                 <p><strong>Quote Date:</strong> {quote_date}</p>
             </div>
             
+            <!-- Resource Allocation Table -->
             {resource_table_html}
             
-            <div class="footer">
-                <p>www.lightbucketproductions.com | {quote_date}</p>
-            </div>
-        </div>
-        
-        <!-- Deliverables Page -->
-        <div class="page">
-            <div class="header">
-                <div class="logo">LIGHTBUCKET PRODUCTIONS</div>
-                <div class="tagline">www.lightbucketproductions.com</div>
-            </div>
-            
+            <!-- Deliverables Section -->
             {deliverables_html}
             
+            <!-- Costing Section -->
             <div class="costing">
                 <div class="costing-title">Our comprehensive wedding package, including all premium services and deliverables, is priced at</div>
                 <div class="costing-amount">{formatted_amount}</div>
@@ -3028,31 +2924,7 @@ def generate_quote_html(client: dict, quote_events: list) -> str:
                 <div class="costing-note" style="margin-top:15px;">*Customization options are available upon request</div>
             </div>
             
-            <div class="footer">
-                <p>www.lightbucketproductions.com | {quote_date}</p>
-            </div>
-        </div>
-        
-        <!-- Details Page -->
-        <div class="page">
-            <div class="header">
-                <div class="logo">LIGHTBUCKET PRODUCTIONS</div>
-                <div class="tagline">www.lightbucketproductions.com</div>
-            </div>
-            
-            <img src="{details_image}" class="section-image" alt="Wedding details" />
-            
-            <div class="about-section">
-                <h3>Our Promise</h3>
-                <p>We promise to capture not just pictures and videos, but the essence of your celebration – the laughter, the tears of joy, the stolen glances, and the grand celebrations. Every photograph and every frame of footage will be a testament to your unique love story.</p>
-                <p style="margin-top: 15px;">With Lightbucket Productions, you don't just get a service; you get a partner dedicated to making your wedding memories truly timeless.</p>
-            </div>
-            
-            <div style="text-align: center; margin-top: 30px; padding: 20px; background: #f7fafc; border-radius: 8px;">
-                <p style="font-family: 'Playfair Display', serif; font-size: 1.3rem; color: #2d3748; margin-bottom: 10px;">Ready to begin your journey?</p>
-                <p style="color: #718096;">Contact us at info@lightbucketproductions.com</p>
-            </div>
-            
+            <!-- Footer -->
             <div class="footer">
                 <p>www.lightbucketproductions.com | {quote_date}</p>
             </div>
