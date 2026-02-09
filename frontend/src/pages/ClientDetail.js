@@ -713,14 +713,6 @@ const ClientDetail = () => {
           </div>
         </TabsContent>
 
-        {/* Deliverables Tab */}
-        <TabsContent value="deliverables" className="mt-6">
-          <DeliverableTracker 
-            clientId={id} 
-            clientStatus={client.status}
-          />
-        </TabsContent>
-
         {/* Production Handoff Tab */}
         <TabsContent value="production" className="mt-6">
           <ProductionHandoff 
