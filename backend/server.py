@@ -2479,6 +2479,24 @@ def generate_quote_html(client: dict, quote_events: list) -> str:
     live_stream_row += "</tr>"
     total_crew_row += "</tr>"
     
+    # Build deliverables section
+    selected_deliverables = client.get("selected_deliverables", [])
+    deliverables_html = ""
+    if selected_deliverables:
+        deliverables_html = """
+        <h3 style="margin-top: 30px; color: #333;">Deliverables Included</h3>
+        <ul style="list-style-type: none; padding: 0;">
+        """
+        for d in selected_deliverables:
+            custom_note = f" - <em>{d.get('customValue')}</em>" if d.get('customValue') else ""
+            deliverables_html += f"""
+            <li style="padding: 8px 0; border-bottom: 1px solid #eee;">
+                ✓ <strong>{d.get('name', '')}</strong>{custom_note}
+                <br><span style="color: #666; font-size: 0.9em;">{d.get('description', '')}</span>
+            </li>
+            """
+        deliverables_html += "</ul>"
+    
     html = f"""
     <html>
     <head>
@@ -2518,6 +2536,8 @@ def generate_quote_html(client: dict, quote_events: list) -> str:
                 {total_crew_row}
             </tbody>
         </table>
+        
+        {deliverables_html}
         
         <p style="margin-top: 30px;"><strong>Quoted Amount:</strong> ₹{client.get("quoted_amount", 0):,.0f}</p>
     </body>
