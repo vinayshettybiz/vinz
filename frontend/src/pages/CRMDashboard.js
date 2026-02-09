@@ -36,12 +36,17 @@ import {
   Camera,
   Video,
   Clock,
+  RefreshCw,
+  CloudUpload,
+  AlertCircle,
+  ExternalLink,
 } from "lucide-react";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 const CRMDashboard = () => {
   const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState({});
   const [clients, setClients] = useState([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedClient, setSelectedClient] = useState(null);
