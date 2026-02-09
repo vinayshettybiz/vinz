@@ -324,6 +324,7 @@ class ClientUpdate(BaseModel):
     lost_reason: Optional[str] = None
     production_approval: Optional[str] = None
     quote_events: Optional[List[QuoteEventCreate]] = None
+    selected_deliverables: Optional[List[SelectedDeliverable]] = None
 
 class StatusChangeRequest(BaseModel):
     status: str
