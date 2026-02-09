@@ -237,6 +237,63 @@ const ProductionHandoff = ({ clientId, clientStatus, isAdmin, clientData }) => {
         </div>
       </div>
 
+      {/* Production Notes - MANDATORY */}
+      <Card className="border-amber-200 bg-gradient-to-br from-amber-50 to-orange-50">
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-lg flex items-center gap-2">
+              <MessageSquare className="w-5 h-5 text-amber-600" />
+              Production Direction Notes
+              <Badge variant="outline" className="bg-red-50 text-red-600 border-red-200 text-xs">
+                Required
+              </Badge>
+            </CardTitle>
+            {notesSaved && (
+              <Badge variant="outline" className="bg-green-50 text-green-600 border-green-200">
+                <Check className="w-3 h-3 mr-1" /> Saved
+              </Badge>
+            )}
+          </div>
+          <CardDescription className="text-amber-700">
+            Add notes for the production team including creative direction, special instructions, and any details from client calls.
+            <strong className="block mt-1">This is mandatory before downloading the Production Sheet.</strong>
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Textarea
+            placeholder="Enter production notes here...&#10;&#10;Examples:&#10;- Creative Director called on [date] - Client wants cinematic style&#10;- Focus on candid moments during ceremonies&#10;- Client requested specific songs for highlight reel&#10;- Special attention to bride's entry and varmala&#10;- Contact person on-site: [Name, Phone]"
+            value={productionNotes}
+            onChange={(e) => {
+              setProductionNotes(e.target.value);
+              setNotesSaved(false);
+            }}
+            rows={6}
+            className="bg-white border-amber-200 focus:border-amber-400"
+            data-testid="production-notes-textarea"
+          />
+          <div className="flex items-center justify-between mt-3">
+            <p className="text-xs text-amber-600">
+              {productionNotes.trim() ? `${productionNotes.length} characters` : "No notes added yet"}
+            </p>
+            <Button
+              variant="default"
+              size="sm"
+              onClick={saveProductionNotes}
+              disabled={savingNotes || !productionNotes.trim()}
+              className="bg-amber-600 hover:bg-amber-700"
+              data-testid="save-production-notes-btn"
+            >
+              {savingNotes ? (
+                <Loader2 className="w-4 h-4 animate-spin mr-2" />
+              ) : (
+                <Save className="w-4 h-4 mr-2" />
+              )}
+              Save Notes
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
       {/* Client Summary Card */}
       <Card className="border-gray-100">
         <CardHeader className="pb-3">
