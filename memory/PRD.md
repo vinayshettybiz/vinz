@@ -72,6 +72,7 @@ Track sales revenue while separating GST amounts (which are a liability, not com
 
 ### Production Handoff View ✅ (NEW - Feb 9, 2026)
 - Read-only view available only for **Closed** clients
+- **Download Production Sheet** button generates printable PDF
 - Shows finalized quote data for production team reference
 - Components:
   - **Client Summary:** Client name, primary event date, location, total events
@@ -83,6 +84,7 @@ Track sales revenue while separating GST amounts (which are a liability, not com
   - **Finalized Deliverables:** List of selected deliverables with field values
   - **Equipment Requirements:** Drone Coverage, LED Walls, Live Streaming with event associations
 - For non-Closed clients: Shows locked message with current status badge
+- PDF includes internal production note about scope changes
 
 ### Payment Tracking ✅
 - Payment stages: Advance, 2nd Payment, Final Payment
