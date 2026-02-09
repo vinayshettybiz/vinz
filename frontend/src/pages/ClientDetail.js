@@ -20,6 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { Label } from "../components/ui/label";
 import { toast } from "sonner";
 import {
@@ -39,7 +40,13 @@ import {
   CheckCircle,
   XCircle,
   ArrowRight,
+  FileText,
+  Package,
+  ClipboardList,
 } from "lucide-react";
+import QuoteBuilder from "../components/QuoteBuilder";
+import DeliverableTracker from "../components/DeliverableTracker";
+import ProductionHandoff from "../components/ProductionHandoff";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
