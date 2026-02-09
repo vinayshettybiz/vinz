@@ -3,6 +3,7 @@ import axios from "axios";
 import { Button } from "./ui/button";
 import { Badge } from "./ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "./ui/card";
+import { Textarea } from "./ui/textarea";
 import {
   Table,
   TableBody,
@@ -27,6 +28,8 @@ import {
   Check,
   Download,
   FileText,
+  Save,
+  MessageSquare,
 } from "lucide-react";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
@@ -34,11 +37,16 @@ const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const ProductionHandoff = ({ clientId, clientStatus, isAdmin, clientData }) => {
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState(false);
+  const [savingNotes, setSavingNotes] = useState(false);
   const [client, setClient] = useState(clientData || null);
+  const [productionNotes, setProductionNotes] = useState("");
+  const [notesSaved, setNotesSaved] = useState(false);
 
   useEffect(() => {
     if (clientData) {
       setClient(clientData);
+      setProductionNotes(clientData.production_notes || "");
+      setNotesSaved(!!clientData.production_notes);
       setLoading(false);
     } else {
       fetchClientData();
@@ -49,6 +57,8 @@ const ProductionHandoff = ({ clientId, clientStatus, isAdmin, clientData }) => {
     try {
       const res = await axios.get(`${API}/clients/${clientId}`);
       setClient(res.data);
+      setProductionNotes(res.data.production_notes || "");
+      setNotesSaved(!!res.data.production_notes);
     } catch (error) {
       console.error("Error fetching client data:", error);
       toast.error("Failed to load client data");
@@ -57,7 +67,39 @@ const ProductionHandoff = ({ clientId, clientStatus, isAdmin, clientData }) => {
     }
   };
 
+  const saveProductionNotes = async () => {
+    if (!productionNotes.trim()) {
+      toast.error("Please enter production notes before saving");
+      return;
+    }
+    
+    setSavingNotes(true);
+    try {
+      await axios.put(`${API}/clients/${clientId}/production-notes`, {
+        production_notes: productionNotes
+      });
+      setNotesSaved(true);
+      toast.success("Production notes saved successfully");
+    } catch (error) {
+      console.error("Error saving production notes:", error);
+      toast.error(error.response?.data?.detail || "Failed to save production notes");
+    } finally {
+      setSavingNotes(false);
+    }
+  };
+
   const downloadProductionPDF = async () => {
+    // Check if notes are saved
+    if (!productionNotes.trim()) {
+      toast.error("Production notes are mandatory. Please add notes before downloading.");
+      return;
+    }
+    
+    if (!notesSaved) {
+      toast.error("Please save your production notes first before downloading.");
+      return;
+    }
+    
     setDownloading(true);
     try {
       const response = await axios.get(`${API}/clients/${clientId}/production-pdf`);
