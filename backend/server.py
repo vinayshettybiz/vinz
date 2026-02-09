@@ -257,6 +257,13 @@ class QuoteEventResponse(BaseModel):
     led_walls: bool
     live_stream: bool
 
+# Selected deliverable in quote
+class SelectedDeliverable(BaseModel):
+    id: str
+    name: str
+    description: Optional[str] = None
+    customValue: Optional[str] = None  # Custom notes like "700 photos" or "5 min film"
+
 class ClientCreate(BaseModel):
     customer_name: str
     event_date: str  # Primary event date (e.g., wedding date)
@@ -268,7 +275,8 @@ class ClientCreate(BaseModel):
     quoted_amount: float
     gst_applicable_amount: Optional[float] = 0  # GST is entered later when quote is closed
     lead_source: str
-    quote_events: Optional[List[QuoteEventCreate]] = None  # New: events with resource allocation
+    quote_events: Optional[List[QuoteEventCreate]] = None  # Events with resource allocation
+    selected_deliverables: Optional[List[SelectedDeliverable]] = None  # Deliverables selected in quote
     # Status always starts as Potential - not user selectable on creation
 
 class ClientResponse(BaseModel):
@@ -297,7 +305,7 @@ class ClientResponse(BaseModel):
     production_approval: Optional[str]  # For "super busy" reason
     quote_locked: bool
     quote_events: Optional[List[dict]] = None  # Events with resource allocation
-    deliverables: Optional[List[dict]] = None  # Deliverables checklist (for Closed status)
+    selected_deliverables: Optional[List[dict]] = None  # Deliverables selected in quote
     created_at: datetime
     updated_at: datetime
 
