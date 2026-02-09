@@ -1863,6 +1863,21 @@ async def get_payment_stages():
     """Get valid payment stages"""
     return {"stages": PAYMENT_STAGES}
 
+@api_router.get("/reference/quote-event-types")
+async def get_quote_event_types():
+    """Get list of event types for quote creation"""
+    return {"event_types": QUOTE_EVENT_TYPES}
+
+@api_router.get("/reference/quote-resources")
+async def get_quote_resources():
+    """Get list of resources that can be allocated per event in quotes"""
+    return {"resources": QUOTE_RESOURCES}
+
+@api_router.get("/reference/deliverables")
+async def get_deliverables_list():
+    """Get list of deliverables for CRM integration"""
+    return {"deliverables": DELIVERABLES_LIST}
+
 @api_router.get("/reference/services-offered")
 async def get_services_offered_list():
     """Get master list of services that can be offered"""
