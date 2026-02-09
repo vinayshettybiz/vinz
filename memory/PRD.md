@@ -72,9 +72,14 @@ Track sales revenue while separating GST amounts (which are a liability, not com
 
 ### Production Handoff View ✅ (NEW - Feb 9, 2026)
 - Read-only view available only for **Closed** clients
+- **Production Direction Notes** - MANDATORY before downloading PDF
+  - Single textarea for creative direction, special instructions, client call notes
+  - Must be saved before "Download Production Sheet" is enabled
+  - Included in generated PDF under "Production Direction Notes" section
 - **Download Production Sheet** button generates printable PDF
 - Shows finalized quote data for production team reference
 - Components:
+  - **Production Direction Notes:** Mandatory notes from sales team (creative direction, client preferences, on-site contacts)
   - **Client Summary:** Client name, primary event date, location, total events
   - **Events & Resource Allocation Table:** Same format as Quote Builder with LIGHTBUCKET PRODUCTIONS header
     - Date columns, venue row, event types (green highlighted)
