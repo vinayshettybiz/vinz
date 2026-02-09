@@ -71,21 +71,18 @@ Track sales revenue while separating GST amounts (which are a liability, not com
 - Locked after quote moves to Awaiting Advance
 
 ### External CRM Integration ✅ (NEW - Feb 9, 2026)
-- **Auto-sync to Album SLA Tracker** when client status changes to "Closed"
+- **Auto-sync to Album SLA Tracker** when ANY sales agent marks client as "Closed"
+- **All sales agents → One CRM**: All closed clients from all agents sync to single external CRM
 - **No manual data entry** - Sales data flows automatically to production CRM
 - **Data synced (NO PRICING):**
   - Client ID, Name, Email, Phone
   - Event Date, Events, Location
   - Sales Agent Name
   - Status: "Confirmed", Payment Pending: false
-  - Services Offered (mapped from deliverables):
-    - Timeless Frames → Candid Photography
-    - Cinematic Wedding Film → Candid Film
-    - Albums → Premium Album
-    - Reels (auto-generated from film deliverable)
-    - Custom deliverables synced as-is
-- **Manual re-sync** available via refresh button
-- **Sync status tracking**: Shows "Synced" or "Pending" in CRM Dashboard
+  - Services Offered (mapped from deliverables)
+- **Admin "Sync All Pending" button** - Bulk sync any missed clients
+- **Sync status tracking**: Shows "Synced" or "Pending" per client
+- **CRM Synced stat card**: Shows X/Y synced progress
 - **External CRM Link**: Direct link to Album SLA Tracker
 
 ### CRM Dashboard ✅ (NEW - Feb 9, 2026)
