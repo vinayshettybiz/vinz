@@ -127,14 +127,6 @@ DELIVERABLES_LIST = [
         "fields": []
     },
     {
-        "id": "traditional_video",
-        "name": "Traditional Video",
-        "description": "Traditional wedding video coverage",
-        "fields": [
-            {"id": "duration", "label": "Duration", "type": "text", "placeholder": "e.g., Full event"}
-        ]
-    },
-    {
         "id": "drone_coverage",
         "name": "Drone Coverage",
         "description": "Aerial drone shots of the venue and events",
