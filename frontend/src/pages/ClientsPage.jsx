@@ -62,6 +62,11 @@ export default function ClientsPage() {
   const [editingClient, setEditingClient] = useState(null);
   const [formData, setFormData] = useState(initialClientState);
   const [saving, setSaving] = useState(false);
+  
+  // Sales Integration state
+  const [showIntegrationDialog, setShowIntegrationDialog] = useState(false);
+  const [integrationConfig, setIntegrationConfig] = useState(null);
+  const [copiedField, setCopiedField] = useState(null);
 
   useEffect(() => {
     fetchClients();
