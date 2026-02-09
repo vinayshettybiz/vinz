@@ -2936,6 +2936,39 @@ def generate_quote_html(client: dict, quote_events: list) -> str:
     '''
     return html
 
+# ==================== CRM DASHBOARD ====================
+
+@api_router.get("/crm/closed-clients")
+async def get_crm_closed_clients(current_user: dict = Depends(get_current_user)):
+    """Get all closed clients for CRM dashboard - Auto-synced when status changes to Closed"""
+    # Only return clients with status "Closed"
+    query = {"status": "Closed"}
+    
+    # If sales agent, only show their clients
+    if current_user["role"] == "sales_agent":
+        query["sales_agent_id"] = current_user["id"]
+    
+    clients = await db.clients.find(
+        query,
+        {
+            "_id": 0,
+            "id": 1,
+            "customer_name": 1,
+            "email": 1,
+            "phone": 1,
+            "event_date": 1,
+            "events": 1,
+            "location": 1,
+            "venue": 1,
+            "selected_deliverables": 1,
+            "quote_events": 1,
+            "created_at": 1,
+            "updated_at": 1
+        }
+    ).sort("event_date", 1).to_list(None)
+    
+    return clients
+
 # ==================== PRODUCTION HANDOFF PDF ====================
 
 class ProductionNotesUpdate(BaseModel):
