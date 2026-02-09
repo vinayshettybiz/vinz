@@ -717,6 +717,7 @@ const ClientDetail = () => {
             clientId={id}
             clientStatus={client.status}
             isAdmin={isAdmin}
+            clientData={client}
           />
         </TabsContent>
       </Tabs>
