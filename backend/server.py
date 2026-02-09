@@ -77,37 +77,88 @@ QUOTE_RESOURCES = [
     {"id": "live_stream", "name": "Live Stream", "type": "boolean"},
 ]
 
-# Deliverables (for CRM - checked after Closed status)
+# Deliverables (for Quote - fully customizable)
 DELIVERABLES_LIST = [
     {
         "id": "timeless_frames",
         "name": "Timeless Frames",
-        "description": "600-800 edited pictures, color-graded to perfection from the wedding festivities - including portraits, thematic shoots, capturing the essence of celebration."
+        "description": "Edited pictures, color-graded to perfection from the wedding festivities",
+        "fields": [
+            {"id": "photo_count", "label": "Number of Pictures", "type": "text", "placeholder": "e.g., 600-800"}
+        ]
     },
     {
         "id": "cinematic_wedding_film",
         "name": "Cinematic Wedding Film",
-        "description": "4-6 minute cinematic film from the wedding, tailored to your love story, encompassing the whole event. One beautifully crafted reel [the theme & concept will be decided during the creative process]"
+        "description": "Cinematic film tailored to your love story, encompassing the whole event",
+        "fields": [
+            {"id": "duration", "label": "Film Duration", "type": "text", "placeholder": "e.g., 4-6 minutes"},
+            {"id": "reels", "label": "Number of Reels", "type": "number", "placeholder": "e.g., 1"}
+        ]
     },
     {
         "id": "full_feature_film",
         "name": "The Full Feature Film",
-        "description": "A cinematic retelling of your celebration, running 60 minutes or more—crafted to capture every nuance, moment, and emotion."
+        "description": "A cinematic retelling of your celebration, capturing every nuance and emotion",
+        "fields": [
+            {"id": "duration", "label": "Film Duration", "type": "text", "placeholder": "e.g., 60+ minutes"}
+        ]
     },
     {
         "id": "albums",
         "name": "Albums",
-        "description": "1 Signature Lightbucket Productions album with 175 pictures [30-35 leaflets]"
+        "description": "Signature Lightbucket Productions album",
+        "fields": [
+            {"id": "photo_count", "label": "Number of Pictures", "type": "number", "placeholder": "e.g., 175"},
+            {"id": "leaflets", "label": "Number of Leaflets", "type": "text", "placeholder": "e.g., 30-35"},
+            {"id": "quantity", "label": "Number of Albums", "type": "number", "placeholder": "e.g., 1"}
+        ]
     },
     {
         "id": "personalized_consultation",
         "name": "Personalized Consultation",
-        "description": "Creative sessions with our Creative Director to plan your shoot."
+        "description": "Creative sessions with our Creative Director to plan your shoot",
+        "fields": []
     },
     {
         "id": "secure_cloud_access",
         "name": "Secure Cloud Access",
-        "description": "Exclusive and secure link to view all candid photographs and videos conveniently from anywhere."
+        "description": "Exclusive and secure link to view all candid photographs and videos",
+        "fields": []
+    },
+    {
+        "id": "traditional_video",
+        "name": "Traditional Video",
+        "description": "Traditional wedding video coverage",
+        "fields": [
+            {"id": "duration", "label": "Duration", "type": "text", "placeholder": "e.g., Full event"}
+        ]
+    },
+    {
+        "id": "drone_coverage",
+        "name": "Drone Coverage",
+        "description": "Aerial drone shots of the venue and events",
+        "fields": [
+            {"id": "events", "label": "Events Covered", "type": "text", "placeholder": "e.g., Wedding, Reception"}
+        ]
+    },
+    {
+        "id": "live_streaming",
+        "name": "Live Streaming",
+        "description": "Live stream the event for remote guests",
+        "fields": [
+            {"id": "platform", "label": "Platform", "type": "text", "placeholder": "e.g., YouTube, Zoom"},
+            {"id": "events", "label": "Events Covered", "type": "text", "placeholder": "e.g., Wedding"}
+        ]
+    },
+    {
+        "id": "led_wall",
+        "name": "LED Wall",
+        "description": "LED wall setup for photo/video display",
+        "fields": [
+            {"id": "size", "label": "Size", "type": "text", "placeholder": "e.g., 8x10 feet"},
+            {"id": "events", "label": "Events", "type": "text", "placeholder": "e.g., Reception"}
+        ]
     },
 ]
 
