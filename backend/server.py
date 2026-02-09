@@ -740,7 +740,7 @@ async def update_client(client_id: str, update: ClientUpdate, current_user: dict
     
     # Check if quote is locked (status is Awaiting Advance or beyond)
     if client.get("quote_locked", False):
-        locked_fields = ["quoted_amount", "gst_applicable_amount", "quote_events"]
+        locked_fields = ["quoted_amount", "gst_applicable_amount", "quote_events", "selected_deliverables"]
         for field in locked_fields:
             if field in update_data:
                 raise HTTPException(
@@ -765,6 +765,19 @@ async def update_client(client_id: str, update: ClientUpdate, current_user: dict
                 "live_stream": event_dict.get("live_stream", False),
             })
         update_data["quote_events"] = quote_events
+    
+    # Process selected_deliverables if provided
+    if "selected_deliverables" in update_data and update_data["selected_deliverables"]:
+        selected_deliverables = []
+        for d in update_data["selected_deliverables"]:
+            d_dict = d if isinstance(d, dict) else d.model_dump()
+            selected_deliverables.append({
+                "id": d_dict["id"],
+                "name": d_dict.get("name", ""),
+                "description": d_dict.get("description", ""),
+                "customValue": d_dict.get("customValue", ""),
+            })
+        update_data["selected_deliverables"] = selected_deliverables
     
     # Don't allow direct status change through this endpoint
     if "status" in update_data:
