@@ -2938,9 +2938,32 @@ def generate_quote_html(client: dict, quote_events: list) -> str:
 
 # ==================== PRODUCTION HANDOFF PDF ====================
 
+class ProductionNotesUpdate(BaseModel):
+    production_notes: str
+
+@api_router.put("/clients/{client_id}/production-notes")
+async def update_production_notes(client_id: str, data: ProductionNotesUpdate, current_user: dict = Depends(get_current_user)):
+    """Update production notes for a client - Required before PDF download"""
+    client = await db.clients.find_one({"id": client_id}, {"_id": 0})
+    if not client:
+        raise HTTPException(status_code=404, detail="Client not found")
+    
+    if current_user["role"] == "sales_agent" and client["sales_agent_id"] != current_user["id"]:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    if client["status"] != "Closed":
+        raise HTTPException(status_code=400, detail="Production notes can only be added for Closed clients")
+    
+    await db.clients.update_one(
+        {"id": client_id},
+        {"$set": {"production_notes": data.production_notes, "updated_at": datetime.now(timezone.utc)}}
+    )
+    
+    return {"success": True, "message": "Production notes saved"}
+
 @api_router.get("/clients/{client_id}/production-pdf")
 async def generate_production_pdf(client_id: str, current_user: dict = Depends(get_current_user)):
-    """Generate a Production Handoff PDF for download - Closed clients only"""
+    """Generate a Production Handoff PDF for download - Closed clients only, requires production notes"""
     client = await db.clients.find_one({"id": client_id}, {"_id": 0})
     if not client:
         raise HTTPException(status_code=404, detail="Client not found")
@@ -2950,6 +2973,11 @@ async def generate_production_pdf(client_id: str, current_user: dict = Depends(g
     
     if client["status"] != "Closed":
         raise HTTPException(status_code=400, detail="Production PDF is only available for Closed clients")
+    
+    # Check for production notes - MANDATORY
+    production_notes = client.get("production_notes", "")
+    if not production_notes or not production_notes.strip():
+        raise HTTPException(status_code=400, detail="Production notes are required before downloading the Production Sheet. Please add notes for the production team.")
     
     # Get quote events and deliverables
     quote_events = client.get("quote_events", [])
