@@ -6,6 +6,7 @@ import { Badge } from "./ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "./ui/card";
 import { Checkbox } from "./ui/checkbox";
 import { Label } from "./ui/label";
+import { Textarea } from "./ui/textarea";
 import {
   Select,
   SelectContent,
@@ -42,6 +43,7 @@ import {
   Check,
   Users,
   Package,
+  PlusCircle,
 } from "lucide-react";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
@@ -66,8 +68,12 @@ const QuoteBuilder = ({ clientId, clientData, isLocked, onUpdate }) => {
     live_stream: false,
   });
   
-  // Deliverables selection state - stores { id: { selected: bool, fields: { fieldId: value } } }
+  // Deliverables selection state
   const [selectedDeliverables, setSelectedDeliverables] = useState({});
+  
+  // Custom deliverables state
+  const [customDeliverables, setCustomDeliverables] = useState([]);
+  const [newCustomDeliverable, setNewCustomDeliverable] = useState("");
 
   useEffect(() => {
     fetchReferenceData();
@@ -75,17 +81,24 @@ const QuoteBuilder = ({ clientId, clientData, isLocked, onUpdate }) => {
       setQuoteEvents(clientData.quote_events);
     }
     if (clientData?.selected_deliverables) {
-      // Convert array to object for easy management
       const deliverablesMap = {};
       clientData.selected_deliverables.forEach(d => {
-        deliverablesMap[d.id] = { 
-          selected: true, 
-          fields: d.fields || {},
-          // Legacy support for old customValue format
-          ...(d.customValue && !d.fields ? { fields: { customValue: d.customValue } } : {})
-        };
+        if (d.id.startsWith('custom_')) {
+          // It's a custom deliverable
+        } else {
+          deliverablesMap[d.id] = { 
+            selected: true, 
+            fields: d.fields || {}
+          };
+        }
       });
       setSelectedDeliverables(deliverablesMap);
+      
+      // Load custom deliverables
+      const customs = clientData.selected_deliverables
+        .filter(d => d.id.startsWith('custom_'))
+        .map(d => ({ id: d.id, text: d.name }));
+      setCustomDeliverables(customs);
     }
     setLoading(false);
   }, [clientData]);
@@ -165,6 +178,25 @@ const QuoteBuilder = ({ clientId, clientData, isLocked, onUpdate }) => {
     }));
   };
 
+  const addCustomDeliverable = () => {
+    if (!newCustomDeliverable.trim()) {
+      toast.error("Please enter a deliverable description");
+      return;
+    }
+    const newCustom = {
+      id: `custom_${Date.now()}`,
+      text: newCustomDeliverable.trim()
+    };
+    setCustomDeliverables([...customDeliverables, newCustom]);
+    setNewCustomDeliverable("");
+    toast.success("Custom deliverable added");
+  };
+
+  const removeCustomDeliverable = (id) => {
+    setCustomDeliverables(customDeliverables.filter(d => d.id !== id));
+    toast.success("Custom deliverable removed");
+  };
+
   const saveQuote = async () => {
     setSaving(true);
     try {
@@ -180,6 +212,16 @@ const QuoteBuilder = ({ clientId, clientData, isLocked, onUpdate }) => {
             fields: data.fields || {}
           };
         });
+      
+      // Add custom deliverables
+      customDeliverables.forEach(custom => {
+        deliverables.push({
+          id: custom.id,
+          name: custom.text,
+          description: "",
+          fields: {}
+        });
+      });
       
       await axios.put(`${API}/clients/${clientId}`, {
         quote_events: quoteEvents,
@@ -234,7 +276,7 @@ const QuoteBuilder = ({ clientId, clientData, isLocked, onUpdate }) => {
     return (event.photographers || 0) + (event.videographers || 0);
   };
 
-  const selectedDeliverablesCount = Object.values(selectedDeliverables).filter(v => v.selected).length;
+  const selectedDeliverablesCount = Object.values(selectedDeliverables).filter(v => v.selected).length + customDeliverables.length;
 
   if (loading) {
     return (
@@ -283,7 +325,208 @@ const QuoteBuilder = ({ clientId, clientData, isLocked, onUpdate }) => {
         </div>
       </div>
 
-      {/* Deliverables Selection with Dynamic Fields */}
+      {/* EVENTS & RESOURCE ALLOCATION FIRST */}
+      <Card className="border-gray-100">
+        <CardHeader>
+          <CardTitle className="text-lg flex items-center gap-2">
+            <Calendar className="w-5 h-5 text-blue-600" />
+            Events & Resource Allocation
+          </CardTitle>
+          <CardDescription>
+            Define events and allocate photographers, videographers, and equipment for each.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {quoteEvents.length === 0 ? (
+            <div className="text-center py-12 text-gray-500">
+              <Calendar className="w-12 h-12 mx-auto mb-3 text-gray-300" />
+              <p className="mb-2">No events added to the quote yet.</p>
+              <p className="text-sm">Click "Add Event" to start building your quote.</p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto border rounded-lg">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-gray-800 text-white">
+                    <TableHead className="text-white font-semibold w-48">LIGHTBUCKET PRODUCTIONS</TableHead>
+                    {Object.entries(eventsByDate).map(([date, events]) => (
+                      <TableHead 
+                        key={date} 
+                        colSpan={events.length}
+                        className="text-center text-white font-semibold border-l border-gray-700"
+                      >
+                        {date}
+                      </TableHead>
+                    ))}
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {/* Venue Row */}
+                  <TableRow className="bg-gray-100">
+                    <TableCell className="font-semibold">Venue</TableCell>
+                    {Object.entries(eventsByDate).map(([date, events]) => (
+                      <TableCell 
+                        key={`venue-${date}`} 
+                        colSpan={events.length}
+                        className="text-center border-l"
+                      >
+                        {events[0]?.venue || clientData?.venue || clientData?.location || "-"}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                  
+                  {/* Event Type Row */}
+                  <TableRow className="bg-green-50">
+                    <TableCell className="font-semibold">Event</TableCell>
+                    {quoteEvents.map((event, idx) => (
+                      <TableCell key={`event-${idx}`} className="text-center border-l">
+                        <div className="flex items-center justify-center gap-1">
+                          <span className="font-medium">{event.event_type}</span>
+                          {!isLocked && (
+                            <button
+                              onClick={() => removeEvent(idx)}
+                              className="text-red-400 hover:text-red-600 ml-1"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          )}
+                        </div>
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                  
+                  {/* Photographers Row */}
+                  <TableRow>
+                    <TableCell className="flex items-center gap-2">
+                      <Camera className="w-4 h-4 text-gray-500" />
+                      Team of Photographers
+                    </TableCell>
+                    {quoteEvents.map((event, idx) => (
+                      <TableCell key={`photo-${idx}`} className="text-center border-l p-2">
+                        {isLocked ? (
+                          event.photographers > 0 ? (
+                            <span className="flex items-center justify-center gap-1">
+                              <Check className="w-4 h-4 text-green-600" />
+                              ({event.photographers})
+                            </span>
+                          ) : "-"
+                        ) : (
+                          <Input
+                            type="number"
+                            min="0"
+                            max="10"
+                            value={event.photographers || 0}
+                            onChange={(e) => updateEventResource(idx, "photographers", parseInt(e.target.value) || 0)}
+                            className="w-16 h-8 text-center mx-auto"
+                          />
+                        )}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                  
+                  {/* Videographers Row */}
+                  <TableRow>
+                    <TableCell className="flex items-center gap-2">
+                      <Video className="w-4 h-4 text-gray-500" />
+                      Team of Videographers
+                    </TableCell>
+                    {quoteEvents.map((event, idx) => (
+                      <TableCell key={`video-${idx}`} className="text-center border-l p-2">
+                        {isLocked ? (
+                          event.videographers > 0 ? (
+                            <span className="flex items-center justify-center gap-1">
+                              <Check className="w-4 h-4 text-green-600" />
+                              ({event.videographers})
+                            </span>
+                          ) : "-"
+                        ) : (
+                          <Input
+                            type="number"
+                            min="0"
+                            max="10"
+                            value={event.videographers || 0}
+                            onChange={(e) => updateEventResource(idx, "videographers", parseInt(e.target.value) || 0)}
+                            className="w-16 h-8 text-center mx-auto"
+                          />
+                        )}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                  
+                  {/* Drone Row */}
+                  <TableRow>
+                    <TableCell>Drone</TableCell>
+                    {quoteEvents.map((event, idx) => (
+                      <TableCell key={`drone-${idx}`} className="text-center border-l">
+                        {isLocked ? (
+                          event.drone ? <Check className="w-4 h-4 text-green-600 mx-auto" /> : "-"
+                        ) : (
+                          <Checkbox
+                            checked={event.drone}
+                            onCheckedChange={(checked) => updateEventResource(idx, "drone", checked)}
+                            className="mx-auto"
+                          />
+                        )}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                  
+                  {/* LED Walls Row */}
+                  <TableRow>
+                    <TableCell>LED Walls</TableCell>
+                    {quoteEvents.map((event, idx) => (
+                      <TableCell key={`led-${idx}`} className="text-center border-l">
+                        {isLocked ? (
+                          event.led_walls ? <Check className="w-4 h-4 text-green-600 mx-auto" /> : "-"
+                        ) : (
+                          <Checkbox
+                            checked={event.led_walls}
+                            onCheckedChange={(checked) => updateEventResource(idx, "led_walls", checked)}
+                            className="mx-auto"
+                          />
+                        )}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                  
+                  {/* Live Stream Row */}
+                  <TableRow>
+                    <TableCell>Live Stream</TableCell>
+                    {quoteEvents.map((event, idx) => (
+                      <TableCell key={`live-${idx}`} className="text-center border-l">
+                        {isLocked ? (
+                          event.live_stream ? <Check className="w-4 h-4 text-green-600 mx-auto" /> : "-"
+                        ) : (
+                          <Checkbox
+                            checked={event.live_stream}
+                            onCheckedChange={(checked) => updateEventResource(idx, "live_stream", checked)}
+                            className="mx-auto"
+                          />
+                        )}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                  
+                  {/* Total Crew Row */}
+                  <TableRow className="bg-gray-100 font-semibold">
+                    <TableCell className="flex items-center gap-2">
+                      <Users className="w-4 h-4 text-gray-600" />
+                      Total Crew
+                    </TableCell>
+                    {quoteEvents.map((event, idx) => (
+                      <TableCell key={`total-${idx}`} className="text-center border-l font-bold">
+                        {getTotalCrew(event)}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* DELIVERABLES SECOND */}
       <Card className="border-gray-100">
         <CardHeader>
           <CardTitle className="text-lg flex items-center gap-2">
@@ -336,7 +579,7 @@ const QuoteBuilder = ({ clientId, clientData, isLocked, onUpdate }) => {
                         {deliverable.description}
                       </p>
                       
-                      {/* Dynamic Fields - Show when selected */}
+                      {/* Dynamic Fields */}
                       {isSelected && hasFields && !isLocked && (
                         <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                           {deliverable.fields.map((field) => (
@@ -373,231 +616,78 @@ const QuoteBuilder = ({ clientId, clientData, isLocked, onUpdate }) => {
                 </div>
               );
             })}
+            
+            {/* Custom Deliverables */}
+            {customDeliverables.length > 0 && (
+              <div className="border-t pt-4 mt-4">
+                <h4 className="text-sm font-medium text-gray-700 mb-3">Custom Deliverables</h4>
+                {customDeliverables.map((custom) => (
+                  <div 
+                    key={custom.id}
+                    className="flex items-center justify-between p-3 bg-purple-50 border border-purple-200 rounded-lg mb-2"
+                  >
+                    <span className="text-purple-700">{custom.text}</span>
+                    {!isLocked && (
+                      <button
+                        onClick={() => removeCustomDeliverable(custom.id)}
+                        className="text-red-400 hover:text-red-600"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+            
+            {/* Add Custom Deliverable */}
+            {!isLocked && (
+              <div className="border-t pt-4 mt-4">
+                <Label className="text-sm font-medium text-gray-700 mb-2 block">
+                  Add Custom Deliverable
+                </Label>
+                <div className="flex gap-2">
+                  <Input
+                    placeholder="Enter custom deliverable (e.g., Pre-wedding photoshoot at Goa)"
+                    value={newCustomDeliverable}
+                    onChange={(e) => setNewCustomDeliverable(e.target.value)}
+                    className="flex-1"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        addCustomDeliverable();
+                      }
+                    }}
+                  />
+                  <Button 
+                    variant="outline" 
+                    onClick={addCustomDeliverable}
+                    className="shrink-0"
+                  >
+                    <PlusCircle className="w-4 h-4 mr-1" />
+                    Add
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>
-
-      {/* Quote Events Table */}
-      <Card className="border-gray-100">
-        <CardHeader>
-          <CardTitle className="text-lg flex items-center gap-2">
-            <Calendar className="w-5 h-5 text-blue-600" />
-            Events & Resource Allocation
-          </CardTitle>
-          <CardDescription>
-            Define events and allocate photographers, videographers, and equipment for each.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {quoteEvents.length === 0 ? (
-            <div className="text-center py-12 text-gray-500">
-              <Calendar className="w-12 h-12 mx-auto mb-3 text-gray-300" />
-              <p className="mb-2">No events added to the quote yet.</p>
-              <p className="text-sm">Click "Add Event" to start building your quote.</p>
-            </div>
-          ) : (
-            <>
-              <div className="overflow-x-auto border rounded-lg">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="bg-gray-800 text-white">
-                      <TableHead className="text-white font-semibold w-48">LIGHTBUCKET PRODUCTIONS</TableHead>
-                      {Object.entries(eventsByDate).map(([date, events]) => (
-                        <TableHead 
-                          key={date} 
-                          colSpan={events.length}
-                          className="text-center text-white font-semibold border-l border-gray-700"
-                        >
-                          {date}
-                        </TableHead>
-                      ))}
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {/* Venue Row */}
-                    <TableRow className="bg-gray-100">
-                      <TableCell className="font-semibold">Venue</TableCell>
-                      {Object.entries(eventsByDate).map(([date, events]) => (
-                        <TableCell 
-                          key={`venue-${date}`} 
-                          colSpan={events.length}
-                          className="text-center border-l"
-                        >
-                          {events[0]?.venue || clientData?.venue || clientData?.location || "-"}
-                        </TableCell>
-                      ))}
-                    </TableRow>
-                    
-                    {/* Event Type Row */}
-                    <TableRow className="bg-green-50">
-                      <TableCell className="font-semibold">Event</TableCell>
-                      {quoteEvents.map((event, idx) => (
-                        <TableCell key={`event-${idx}`} className="text-center border-l">
-                          <div className="flex items-center justify-center gap-1">
-                            <span className="font-medium">{event.event_type}</span>
-                            {!isLocked && (
-                              <button
-                                onClick={() => removeEvent(idx)}
-                                className="text-red-400 hover:text-red-600 ml-1"
-                              >
-                                <Trash2 className="w-3 h-3" />
-                              </button>
-                            )}
-                          </div>
-                        </TableCell>
-                      ))}
-                    </TableRow>
-                    
-                    {/* Photographers Row */}
-                    <TableRow>
-                      <TableCell className="flex items-center gap-2">
-                        <Camera className="w-4 h-4 text-gray-500" />
-                        Team of Photographers
-                      </TableCell>
-                      {quoteEvents.map((event, idx) => (
-                        <TableCell key={`photo-${idx}`} className="text-center border-l p-2">
-                          {isLocked ? (
-                            <span>
-                              {event.photographers > 0 ? (
-                                <span className="flex items-center justify-center gap-1">
-                                  <Check className="w-4 h-4 text-green-600" />
-                                  ({event.photographers})
-                                </span>
-                              ) : "-"}
-                            </span>
-                          ) : (
-                            <Input
-                              type="number"
-                              min="0"
-                              max="10"
-                              value={event.photographers || 0}
-                              onChange={(e) => updateEventResource(idx, "photographers", parseInt(e.target.value) || 0)}
-                              className="w-16 h-8 text-center mx-auto"
-                            />
-                          )}
-                        </TableCell>
-                      ))}
-                    </TableRow>
-                    
-                    {/* Videographers Row */}
-                    <TableRow>
-                      <TableCell className="flex items-center gap-2">
-                        <Video className="w-4 h-4 text-gray-500" />
-                        Team of Videographers
-                      </TableCell>
-                      {quoteEvents.map((event, idx) => (
-                        <TableCell key={`video-${idx}`} className="text-center border-l p-2">
-                          {isLocked ? (
-                            <span>
-                              {event.videographers > 0 ? (
-                                <span className="flex items-center justify-center gap-1">
-                                  <Check className="w-4 h-4 text-green-600" />
-                                  ({event.videographers})
-                                </span>
-                              ) : "-"}
-                            </span>
-                          ) : (
-                            <Input
-                              type="number"
-                              min="0"
-                              max="10"
-                              value={event.videographers || 0}
-                              onChange={(e) => updateEventResource(idx, "videographers", parseInt(e.target.value) || 0)}
-                              className="w-16 h-8 text-center mx-auto"
-                            />
-                          )}
-                        </TableCell>
-                      ))}
-                    </TableRow>
-                    
-                    {/* Drone Row */}
-                    <TableRow>
-                      <TableCell>Drone</TableCell>
-                      {quoteEvents.map((event, idx) => (
-                        <TableCell key={`drone-${idx}`} className="text-center border-l">
-                          {isLocked ? (
-                            event.drone ? <Check className="w-4 h-4 text-green-600 mx-auto" /> : "-"
-                          ) : (
-                            <Checkbox
-                              checked={event.drone}
-                              onCheckedChange={(checked) => updateEventResource(idx, "drone", checked)}
-                              className="mx-auto"
-                            />
-                          )}
-                        </TableCell>
-                      ))}
-                    </TableRow>
-                    
-                    {/* LED Walls Row */}
-                    <TableRow>
-                      <TableCell>LED Walls</TableCell>
-                      {quoteEvents.map((event, idx) => (
-                        <TableCell key={`led-${idx}`} className="text-center border-l">
-                          {isLocked ? (
-                            event.led_walls ? <Check className="w-4 h-4 text-green-600 mx-auto" /> : "-"
-                          ) : (
-                            <Checkbox
-                              checked={event.led_walls}
-                              onCheckedChange={(checked) => updateEventResource(idx, "led_walls", checked)}
-                              className="mx-auto"
-                            />
-                          )}
-                        </TableCell>
-                      ))}
-                    </TableRow>
-                    
-                    {/* Live Stream Row */}
-                    <TableRow>
-                      <TableCell>Live Stream</TableCell>
-                      {quoteEvents.map((event, idx) => (
-                        <TableCell key={`live-${idx}`} className="text-center border-l">
-                          {isLocked ? (
-                            event.live_stream ? <Check className="w-4 h-4 text-green-600 mx-auto" /> : "-"
-                          ) : (
-                            <Checkbox
-                              checked={event.live_stream}
-                              onCheckedChange={(checked) => updateEventResource(idx, "live_stream", checked)}
-                              className="mx-auto"
-                            />
-                          )}
-                        </TableCell>
-                      ))}
-                    </TableRow>
-                    
-                    {/* Total Crew Row */}
-                    <TableRow className="bg-gray-100 font-semibold">
-                      <TableCell className="flex items-center gap-2">
-                        <Users className="w-4 h-4 text-gray-600" />
-                        Total Crew
-                      </TableCell>
-                      {quoteEvents.map((event, idx) => (
-                        <TableCell key={`total-${idx}`} className="text-center border-l font-bold">
-                          {getTotalCrew(event)}
-                        </TableCell>
-                      ))}
-                    </TableRow>
-                  </TableBody>
-                </Table>
-              </div>
-            </>
-          )}
-          
-          {/* Save Button */}
-          {!isLocked && (
-            <div className="mt-4 flex justify-end">
-              <Button 
-                onClick={saveQuote} 
-                disabled={saving} 
-                className="bg-[#7C9082] hover:bg-[#6B7F70]"
-                data-testid="save-quote-btn"
-              >
-                {saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
-                Save Quote
-              </Button>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      
+      {/* Save Button */}
+      {!isLocked && (
+        <div className="flex justify-end">
+          <Button 
+            onClick={saveQuote} 
+            disabled={saving} 
+            className="bg-[#7C9082] hover:bg-[#6B7F70]"
+            data-testid="save-quote-btn"
+          >
+            {saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
+            Save Quote
+          </Button>
+        </div>
+      )}
 
       {/* Add Event Modal */}
       <Dialog open={isAddEventOpen} onOpenChange={setIsAddEventOpen}>
