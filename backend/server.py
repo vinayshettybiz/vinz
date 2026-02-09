@@ -2531,7 +2531,7 @@ def generate_quote_html(client: dict, quote_events: list) -> str:
     live_stream_row += "</tr>"
     total_crew_row += "</tr>"
     
-    # Build deliverables section
+    # Build deliverables section with dynamic fields
     selected_deliverables = client.get("selected_deliverables", [])
     deliverables_html = ""
     if selected_deliverables:
@@ -2540,11 +2540,24 @@ def generate_quote_html(client: dict, quote_events: list) -> str:
         <ul style="list-style-type: none; padding: 0;">
         """
         for d in selected_deliverables:
-            custom_note = f" - <em>{d.get('customValue')}</em>" if d.get('customValue') else ""
+            # Build field details string
+            fields = d.get('fields', {})
+            field_details = []
+            for field_id, value in fields.items():
+                if value:
+                    # Convert field_id to readable label
+                    label = field_id.replace('_', ' ').title()
+                    field_details.append(f"{label}: {value}")
+            
+            field_html = ""
+            if field_details:
+                field_html = f"<br><span style='color: #7C9082; font-size: 0.9em;'>{', '.join(field_details)}</span>"
+            
             deliverables_html += f"""
-            <li style="padding: 8px 0; border-bottom: 1px solid #eee;">
-                ✓ <strong>{d.get('name', '')}</strong>{custom_note}
-                <br><span style="color: #666; font-size: 0.9em;">{d.get('description', '')}</span>
+            <li style="padding: 10px 0; border-bottom: 1px solid #eee;">
+                ✓ <strong>{d.get('name', '')}</strong>
+                {field_html}
+                <br><span style="color: #666; font-size: 0.85em;">{d.get('description', '')}</span>
             </li>
             """
         deliverables_html += "</ul>"
