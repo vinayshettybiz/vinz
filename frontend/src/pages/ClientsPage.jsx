@@ -194,12 +194,24 @@ export default function ClientsPage() {
           <h1 className="page-title">Clients</h1>
           <p className="page-description">Manage your client records</p>
         </div>
-        {isManager() && (
-          <Button onClick={() => handleOpenDialog()} className="btn-glow" data-testid="add-client-btn">
-            <Plus className="w-4 h-4 mr-2" />
-            Add Client
-          </Button>
-        )}
+        <div className="flex items-center gap-3">
+          {isAdmin() && (
+            <Button 
+              variant="outline" 
+              onClick={fetchIntegrationConfig}
+              data-testid="sales-integration-btn"
+            >
+              <Link2 className="w-4 h-4 mr-2" />
+              Sales Integration
+            </Button>
+          )}
+          {isManager() && (
+            <Button onClick={() => handleOpenDialog()} className="btn-glow" data-testid="add-client-btn">
+              <Plus className="w-4 h-4 mr-2" />
+              Add Client
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Search */}
