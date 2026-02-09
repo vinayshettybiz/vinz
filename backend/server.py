@@ -208,10 +208,8 @@ EVENT_TYPES = [
 async def sync_client_to_external_crm(client_data: dict) -> dict:
     """
     Sync client details to external CRM when status changes to 'Closed'.
-    Maps deliverables to services_offered format expected by the CRM.
-    Includes deliverable details (photo count, duration, reels, etc.)
+    Maps deliverables to services_offered with simple quantities.
     """
-    # Map deliverables to services_offered format
     services_offered = []
     deliverables = client_data.get("selected_deliverables", [])
     
@@ -233,116 +231,86 @@ async def sync_client_to_external_crm(client_data: dict) -> dict:
         deliverable_name = d.get("name", "")
         fields = d.get("fields", {})
         
-        # Check if it's a custom deliverable
+        # Custom deliverable
         if deliverable_id.startswith("custom_"):
-            services_offered.append({
-                "service_name": deliverable_name,
-                "details": d.get("description", "")
-            })
-        else:
-            # Map to CRM service name
-            service_name = deliverable_to_service_map.get(deliverable_id, deliverable_name)
-            
-            # Build service with details based on deliverable type
-            service_entry = {"service_name": service_name}
-            
-            # Add specific details based on deliverable type
-            if deliverable_id == "timeless_frames":
-                # Candid Photography - number of photos
-                photo_count = fields.get("photo_count", "")
-                if photo_count:
-                    service_entry["quantity"] = str(photo_count)
-                    service_entry["unit"] = "photos"
-                    service_entry["details"] = f"{photo_count} edited photos"
-            
-            elif deliverable_id == "cinematic_wedding_film":
-                # Candid Film - duration and reels
-                duration = fields.get("duration", "")
-                reels = fields.get("reels", "")
-                details_parts = []
-                if duration:
-                    service_entry["duration"] = str(duration)
-                    details_parts.append(f"{duration} minutes")
-                if reels:
-                    service_entry["reels_count"] = str(reels)
-                    details_parts.append(f"{reels} reels")
-                if details_parts:
-                    service_entry["details"] = ", ".join(details_parts)
-            
-            elif deliverable_id == "full_feature_film":
-                # Feature Film - duration
-                duration = fields.get("duration", "")
-                if duration:
-                    service_entry["duration"] = str(duration)
-                    service_entry["details"] = f"{duration} minutes feature film"
-            
-            elif deliverable_id == "albums":
-                # Albums - photo count, leaflets, quantity
-                photo_count = fields.get("photo_count", "")
-                leaflets = fields.get("leaflets", "")
-                quantity = fields.get("quantity", "")
-                details_parts = []
-                if photo_count:
-                    service_entry["photo_count"] = str(photo_count)
-                    details_parts.append(f"{photo_count} photos")
-                if leaflets:
-                    service_entry["leaflets"] = str(leaflets)
-                    details_parts.append(f"{leaflets} leaflets")
-                if quantity:
-                    service_entry["quantity"] = str(quantity)
-                    details_parts.append(f"{quantity} album(s)")
-                if details_parts:
-                    service_entry["details"] = ", ".join(details_parts)
-            
-            elif deliverable_id == "drone_coverage":
-                # Drone - events covered
-                events_covered = fields.get("events_covered", "")
-                if events_covered:
-                    service_entry["events_covered"] = str(events_covered)
-                    service_entry["details"] = f"Events: {events_covered}"
-            
-            elif deliverable_id == "live_streaming":
-                # Live Streaming - platform and events
-                platform = fields.get("platform", "")
-                events_covered = fields.get("events_covered", "")
-                details_parts = []
-                if platform:
-                    service_entry["platform"] = str(platform)
-                    details_parts.append(f"Platform: {platform}")
-                if events_covered:
-                    service_entry["events_covered"] = str(events_covered)
-                    details_parts.append(f"Events: {events_covered}")
-                if details_parts:
-                    service_entry["details"] = ", ".join(details_parts)
-            
-            elif deliverable_id == "led_wall":
-                # LED Wall - size and events
-                size = fields.get("size", "")
-                events_covered = fields.get("events_covered", "")
-                details_parts = []
-                if size:
-                    service_entry["size"] = str(size)
-                    details_parts.append(f"Size: {size}")
-                if events_covered:
-                    service_entry["events_covered"] = str(events_covered)
-                    details_parts.append(f"Events: {events_covered}")
-                if details_parts:
-                    service_entry["details"] = ", ".join(details_parts)
-            
-            services_offered.append(service_entry)
+            services_offered.append({"service_name": deliverable_name, "quantity": "1"})
+            continue
         
-        # Add reels as separate line items if specified
-        if deliverable_id == "cinematic_wedding_film":
-            reels_count = fields.get("reels", 0)
-            if reels_count:
-                try:
-                    for i in range(int(reels_count)):
-                        services_offered.append({
-                            "service_name": f"Reel {i+1}",
-                            "details": f"Social media reel #{i+1}"
-                        })
-                except:
-                    pass
+        # Map to CRM service name
+        service_name = deliverable_to_service_map.get(deliverable_id, deliverable_name)
+        
+        # Build service with simple quantity
+        if deliverable_id == "timeless_frames":
+            photo_count = fields.get("photo_count", "")
+            services_offered.append({
+                "service_name": service_name,
+                "quantity": f"{photo_count} photos" if photo_count else "1"
+            })
+        
+        elif deliverable_id == "cinematic_wedding_film":
+            duration = fields.get("duration", "")
+            services_offered.append({
+                "service_name": service_name,
+                "quantity": duration if duration else "1"
+            })
+            # Add reels as separate item
+            reels_count = fields.get("reels", "0")
+            try:
+                if reels_count and int(reels_count) > 0:
+                    services_offered.append({
+                        "service_name": "Reels",
+                        "quantity": f"{reels_count} reels"
+                    })
+            except:
+                pass
+        
+        elif deliverable_id == "full_feature_film":
+            duration = fields.get("duration", "")
+            services_offered.append({
+                "service_name": service_name,
+                "quantity": f"{duration} mins" if duration else "1"
+            })
+        
+        elif deliverable_id == "albums":
+            quantity = fields.get("quantity", "1") or "1"
+            photo_count = fields.get("photo_count", "")
+            leaflets = fields.get("leaflets", "")
+            qty_str = f"{quantity} album"
+            if photo_count:
+                qty_str += f", {photo_count} photos"
+            if leaflets:
+                qty_str += f", {leaflets} leaflets"
+            services_offered.append({
+                "service_name": service_name,
+                "quantity": qty_str
+            })
+        
+        elif deliverable_id == "drone_coverage":
+            events = fields.get("events", fields.get("events_covered", ""))
+            services_offered.append({
+                "service_name": service_name,
+                "quantity": events if events else "1"
+            })
+        
+        elif deliverable_id == "live_streaming":
+            platform = fields.get("platform", "")
+            services_offered.append({
+                "service_name": service_name,
+                "quantity": platform if platform else "1"
+            })
+        
+        elif deliverable_id == "led_wall":
+            size = fields.get("size", "")
+            services_offered.append({
+                "service_name": service_name,
+                "quantity": size if size else "1"
+            })
+        
+        else:
+            services_offered.append({
+                "service_name": service_name,
+                "quantity": "1"
+            })
     
     # Build the CRM payload - NO PRICING DATA
     crm_payload = {
@@ -355,7 +323,7 @@ async def sync_client_to_external_crm(client_data: dict) -> dict:
         "location": client_data.get("location", ""),
         "sales_agent_name": client_data.get("sales_agent_name", ""),
         "status": "Confirmed",
-        "payment_pending": False,  # They've paid advance
+        "payment_pending": False,
         "services_offered": services_offered
     }
     
