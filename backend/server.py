@@ -653,6 +653,17 @@ async def create_client(client: ClientCreate, current_user: dict = Depends(requi
                 "live_stream": event.live_stream,
             })
     
+    # Process selected deliverables
+    selected_deliverables = []
+    if client.selected_deliverables:
+        for d in client.selected_deliverables:
+            selected_deliverables.append({
+                "id": d.id,
+                "name": d.name,
+                "description": d.description,
+                "customValue": d.customValue,
+            })
+    
     client_doc = {
         "id": client_id,
         "customer_name": client.customer_name,
@@ -672,7 +683,7 @@ async def create_client(client: ClientCreate, current_user: dict = Depends(requi
         "production_approval": None,
         "quote_locked": False,  # Quote editable until Awaiting Advance
         "quote_events": quote_events,
-        "deliverables": [],  # Will be populated after Closed
+        "selected_deliverables": selected_deliverables,
         "created_at": now,
         "updated_at": now,
         **totals
