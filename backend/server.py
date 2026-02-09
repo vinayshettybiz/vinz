@@ -188,6 +188,15 @@ EVENT_TYPES = [
     "Pellikuduku",
     "Wedding",
     "Reception",
+    "Beegruoota",
+    "House Ritual",
+    "Engagement",
+    "House Entry",
+    "Dinner Party",
+    "Pre-Wedding",
+    "House Warming",
+    "Baby Shower",
+]
 
 # ==================== EXTERNAL CRM SYNC ====================
 
@@ -269,15 +278,6 @@ async def sync_client_to_external_crm(client_data: dict) -> dict:
     except Exception as e:
         logger.error(f"CRM sync error: {str(e)}")
         return {"success": False, "error": str(e)}
-    "Beegruoota",
-    "House Ritual",
-    "Engagement",
-    "House Entry",
-    "Dinner Party",
-    "Pre-Wedding",
-    "House Warming",
-    "Baby Shower",
-]
 
 # Event-wise Services (for allocation matrix)
 EVENT_SERVICES = [
