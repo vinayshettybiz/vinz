@@ -590,6 +590,7 @@ def build_client_response(c: dict) -> ClientResponse:
         event_date=c["event_date"],
         events=c["events"],
         location=c["location"],
+        venue=c.get("venue"),
         email=c["email"],
         phone=c["phone"],
         quoted_amount=c["quoted_amount"],
@@ -608,6 +609,8 @@ def build_client_response(c: dict) -> ClientResponse:
         lost_reason=c.get("lost_reason"),
         production_approval=c.get("production_approval"),
         quote_locked=c.get("quote_locked", False),
+        quote_events=c.get("quote_events", []),
+        deliverables=c.get("deliverables", []),
         created_at=datetime.fromisoformat(c["created_at"]) if isinstance(c["created_at"], str) else c["created_at"],
         updated_at=datetime.fromisoformat(c["updated_at"]) if isinstance(c["updated_at"], str) else c["updated_at"]
     )
