@@ -552,6 +552,270 @@ async def get_import_config(user: dict = Depends(require_roles(["admin"]))):
         }
     }
 
+# Bulk import model
+class BulkImportRow(BaseModel):
+    client_name: str
+    wedding_date: Optional[str] = None
+    cp_status: Optional[str] = None  # Candid Photos status
+    cv_status: Optional[str] = None  # Candid Video status
+    cp_deadline: Optional[str] = None
+    cv_deadline: Optional[str] = None
+    tp_status: Optional[str] = None  # Traditional Photos
+    tv_status: Optional[str] = None  # Traditional Video
+    album_status: Optional[str] = None
+    editor: Optional[str] = None
+    remarks: Optional[str] = None
+
+class BulkImportRequest(BaseModel):
+    rows: List[BulkImportRow]
+
+def parse_status(status_str: str) -> str:
+    """Map Excel status values to system status values"""
+    if not status_str:
+        return None
+    status_lower = status_str.lower().strip()
+    
+    # Status mappings
+    mappings = {
+        'completed': 'completed',
+        'in progress': 'in_progress',
+        'in_progress': 'in_progress',
+        'yet to start': 'not_started',
+        'yettostart': 'not_started',
+        'not started': 'not_started',
+        'n/a': None,
+        'na': None,
+        'closed': 'completed',
+        'selection in progress': 'selection_in_progress',
+        'sent for printing': 'sent_for_printing',
+        'design in progress': 'changes_in_progress',
+        'awaiting feedback': 'awaiting_client_feedback',
+        'ready to share': 'approved',
+        'copying': 'in_progress',
+        'awaiting harddrive': 'awaiting_client_feedback',
+        'awaiting hdd': 'awaiting_client_feedback',
+    }
+    
+    return mappings.get(status_lower, 'in_progress')
+
+def parse_date(date_str: str) -> Optional[str]:
+    """Parse various date formats to YYYY-MM-DD"""
+    if not date_str or date_str.lower() in ['n/a', 'na', 'completed', '']:
+        return None
+    try:
+        # Try different formats
+        for fmt in ['%Y-%m-%d', '%d-%m-%Y', '%d/%m/%Y', '%m/%d/%Y']:
+            try:
+                dt = datetime.strptime(date_str, fmt)
+                return dt.strftime('%Y-%m-%d')
+            except:
+                continue
+        # Try to parse as Excel serial number
+        if date_str.isdigit() or (date_str.replace('.', '').isdigit()):
+            serial = float(date_str)
+            # Excel serial date starts from 1900-01-01
+            base_date = datetime(1899, 12, 30)
+            result_date = base_date + timedelta(days=serial)
+            return result_date.strftime('%Y-%m-%d')
+    except:
+        pass
+    return None
+
+@api_router.post("/clients/bulk-import")
+async def bulk_import_clients(data: BulkImportRequest, user: dict = Depends(require_roles(["admin"]))):
+    """
+    Bulk import clients from Excel data.
+    Creates clients, photo tasks, video tasks, and albums based on the imported data.
+    """
+    imported = []
+    errors = []
+    
+    # Get all photo and video editors for assignment
+    editors = await db.users.find({"role": {"$in": ["photo_editor", "video_editor"]}}, {"_id": 0}).to_list(100)
+    editor_map = {e["name"].lower(): e for e in editors}
+    
+    for idx, row in enumerate(data.rows):
+        try:
+            client_name = row.client_name.strip()
+            if not client_name:
+                continue
+            
+            # Check if client already exists
+            existing = await db.clients.find_one({"name": {"$regex": f"^{client_name}$", "$options": "i"}})
+            if existing:
+                errors.append(f"Row {idx+1}: Client '{client_name}' already exists")
+                continue
+            
+            # Determine deliverables based on status fields
+            has_cp = row.cp_status and row.cp_status.lower() not in ['n/a', 'na', '']
+            has_cv = row.cv_status and row.cv_status.lower() not in ['n/a', 'na', '']
+            has_tp = row.tp_status and row.tp_status.lower() not in ['n/a', 'na', '']
+            has_tv = row.tv_status and row.tv_status.lower() not in ['n/a', 'na', '']
+            has_album = row.album_status and row.album_status.lower() not in ['n/a', 'na', '', 'closed']
+            
+            # Parse wedding date
+            wedding_date = parse_date(row.wedding_date)
+            if not wedding_date:
+                wedding_date = datetime.now().strftime('%Y-%m-%d')
+            
+            # Create client
+            client_id = str(uuid.uuid4())
+            client = {
+                "id": client_id,
+                "name": client_name,
+                "wedding_date": wedding_date,
+                "email": "",
+                "phone": "",
+                "deliverables": {
+                    "candid_photos": has_cp or has_tp,
+                    "candid_film": has_cv or has_tv,
+                    "reels": False,
+                    "albums": has_album or (row.album_status and row.album_status.lower() == 'closed')
+                },
+                "status": "post_production",
+                "source": "bulk_import",
+                "payment_pending": False,
+                "notes": row.remarks or "",
+                "created_at": datetime.now(timezone.utc).isoformat(),
+                "updated_at": datetime.now(timezone.utc).isoformat()
+            }
+            
+            await db.clients.insert_one({**client})
+            
+            # Create HDD record
+            try:
+                wedding_dt = datetime.strptime(wedding_date, "%Y-%m-%d")
+                deletion_date = (wedding_dt + timedelta(days=180)).strftime("%Y-%m-%d")
+            except:
+                deletion_date = None
+            
+            hdd_record = {
+                "id": str(uuid.uuid4()),
+                "client_id": client_id,
+                "hdd_serial": "",
+                "hdd_received": True,
+                "hdd_returned": False,
+                "data_deletion_date": deletion_date,
+                "data_deleted": False,
+                "created_at": datetime.now(timezone.utc).isoformat()
+            }
+            await db.hdd_records.insert_one({**hdd_record})
+            
+            # Find editor if specified
+            editor_id = None
+            editor_name = None
+            if row.editor:
+                editor_key = row.editor.lower().strip()
+                for name, editor in editor_map.items():
+                    if editor_key in name or name in editor_key:
+                        editor_id = editor["id"]
+                        editor_name = editor["name"]
+                        break
+            
+            # Create photo task if applicable
+            if has_cp or has_tp:
+                photo_status = parse_status(row.cp_status) or 'not_started'
+                cp_deadline = parse_date(row.cp_deadline)
+                if not cp_deadline:
+                    cp_deadline = (datetime.strptime(wedding_date, "%Y-%m-%d") + timedelta(days=25)).strftime("%Y-%m-%d")
+                
+                photo_task = {
+                    "id": str(uuid.uuid4()),
+                    "client_id": client_id,
+                    "client_name": client_name,
+                    "task_name": "Full Set" if has_cp else "Traditional Photos",
+                    "photo_count": 0,
+                    "assigned_editor_id": editor_id,
+                    "assigned_editor_name": editor_name,
+                    "assigned_date": datetime.now().strftime("%Y-%m-%d"),
+                    "delivery_deadline": cp_deadline,
+                    "deadline_history": [],
+                    "status": photo_status,
+                    "completed_date": datetime.now().strftime("%Y-%m-%d") if photo_status == 'completed' else None,
+                    "remarks": "",
+                    "created_at": datetime.now(timezone.utc).isoformat()
+                }
+                await db.photo_tasks.insert_one({**photo_task})
+            
+            # Create video task if applicable
+            if has_cv or has_tv:
+                video_status = parse_status(row.cv_status) or 'not_started'
+                cv_deadline = parse_date(row.cv_deadline)
+                if not cv_deadline:
+                    cv_deadline = (datetime.strptime(wedding_date, "%Y-%m-%d") + timedelta(days=60)).strftime("%Y-%m-%d")
+                
+                video_task = {
+                    "id": str(uuid.uuid4()),
+                    "client_id": client_id,
+                    "client_name": client_name,
+                    "video_type": "wedding_film" if has_cv else "traditional",
+                    "assigned_editor_id": editor_id,
+                    "assigned_editor_name": editor_name,
+                    "assigned_date": datetime.now().strftime("%Y-%m-%d"),
+                    "delivery_deadline": cv_deadline,
+                    "deadline_history": [],
+                    "sla_start_date": datetime.now().strftime("%Y-%m-%d"),
+                    "sla_paused_at": None,
+                    "sla_total_paused_days": 0,
+                    "status": video_status,
+                    "correction_count": 0,
+                    "correction_blocked": False,
+                    "completed_date": datetime.now().strftime("%Y-%m-%d") if video_status == 'completed' else None,
+                    "final_duration_minutes": None,
+                    "expected_duration_minutes": None,
+                    "created_at": datetime.now(timezone.utc).isoformat()
+                }
+                await db.video_tasks.insert_one({**video_task})
+            
+            # Create album task if applicable
+            if has_album or (row.album_status and row.album_status.lower() == 'closed'):
+                album_status_str = row.album_status.lower().strip() if row.album_status else ''
+                
+                # Map album status
+                album_status_map = {
+                    'closed': 'delivered',
+                    'completed': 'delivered',
+                    'selection in progress': 'in_progress',
+                    'sent for printing': 'sent_for_printing',
+                    'design in progress': 'changes_in_progress',
+                    'yet to start': 'not_assigned',
+                    'in progress': 'in_progress',
+                    'awaiting feedback': 'awaiting_client_feedback',
+                    'ready to share': 'approved',
+                }
+                album_status = album_status_map.get(album_status_str, 'not_assigned')
+                
+                album = {
+                    "id": str(uuid.uuid4()),
+                    "client_id": client_id,
+                    "client_name": client_name,
+                    "album_type": "premium",
+                    "album_size": "12x36",
+                    "pages": 40,
+                    "assigned_designer_id": None,
+                    "assigned_designer_name": None,
+                    "assigned_date": datetime.now().strftime("%Y-%m-%d"),
+                    "delivery_deadline": (datetime.strptime(wedding_date, "%Y-%m-%d") + timedelta(days=90)).strftime("%Y-%m-%d"),
+                    "completed_date": datetime.now().strftime("%Y-%m-%d") if album_status == 'delivered' else None,
+                    "status": album_status,
+                    "sla_breach": False,
+                    "remarks": "",
+                    "created_at": datetime.now(timezone.utc).isoformat()
+                }
+                await db.albums.insert_one({**album})
+            
+            imported.append(client_name)
+            
+        except Exception as e:
+            errors.append(f"Row {idx+1}: Error importing '{row.client_name}': {str(e)}")
+    
+    return {
+        "success": True,
+        "imported_count": len(imported),
+        "imported_clients": imported,
+        "errors": errors
+    }
+
 @api_router.get("/clients")
 async def get_clients(user: dict = Depends(get_current_user)):
     clients = await db.clients.find({}, {"_id": 0}).to_list(1000)
