@@ -705,7 +705,7 @@ async def create_client(client: ClientCreate, current_user: dict = Depends(requi
                 "live_stream": event.live_stream,
             })
     
-    # Process selected deliverables
+    # Process selected deliverables with dynamic fields
     selected_deliverables = []
     if client.selected_deliverables:
         for d in client.selected_deliverables:
@@ -713,7 +713,7 @@ async def create_client(client: ClientCreate, current_user: dict = Depends(requi
                 "id": d.id,
                 "name": d.name,
                 "description": d.description,
-                "customValue": d.customValue,
+                "fields": d.fields or {},
             })
     
     client_doc = {
