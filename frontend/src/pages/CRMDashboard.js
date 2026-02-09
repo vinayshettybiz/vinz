@@ -303,18 +303,44 @@ const CRMDashboard = () => {
                         </Badge>
                       </TableCell>
                       <TableCell className="text-center">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openClientDetail(client);
-                          }}
-                          data-testid={`view-client-${client.id}`}
-                        >
-                          <Eye className="w-4 h-4 mr-1" />
-                          View
-                        </Button>
+                        <div className="flex items-center justify-center gap-2">
+                          {client.crm_synced ? (
+                            <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
+                              <CheckCircle className="w-3 h-3 mr-1" />
+                              Synced
+                            </Badge>
+                          ) : (
+                            <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200">
+                              <AlertCircle className="w-3 h-3 mr-1" />
+                              Pending
+                            </Badge>
+                          )}
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={(e) => syncToExternalCRM(client.id, e)}
+                            disabled={syncing[client.id]}
+                            className="text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                            data-testid={`sync-client-${client.id}`}
+                          >
+                            {syncing[client.id] ? (
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                            ) : (
+                              <RefreshCw className="w-4 h-4" />
+                            )}
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openClientDetail(client);
+                            }}
+                            data-testid={`view-client-${client.id}`}
+                          >
+                            <Eye className="w-4 h-4" />
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -324,6 +350,19 @@ const CRMDashboard = () => {
           )}
         </CardContent>
       </Card>
+
+      {/* External CRM Link */}
+      <div className="flex items-center justify-center">
+        <a
+          href="https://album-sla-track.preview.emergentagent.com"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex items-center gap-2 text-sm text-blue-600 hover:text-blue-700 hover:underline"
+        >
+          <ExternalLink className="w-4 h-4" />
+          Open Album SLA Tracker (External CRM)
+        </a>
+      </div>
 
       {/* Client Detail Modal */}
       <Dialog open={isDetailOpen} onOpenChange={setIsDetailOpen}>
