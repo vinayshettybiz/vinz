@@ -68,6 +68,22 @@ const CRMDashboard = () => {
     }
   };
 
+  const syncToExternalCRM = async (clientId, e) => {
+    if (e) e.stopPropagation();
+    setSyncing(prev => ({ ...prev, [clientId]: true }));
+    try {
+      await axios.post(`${API}/crm/sync/${clientId}`);
+      toast.success("Client synced to external CRM successfully!");
+      // Refresh data
+      await fetchClosedClients();
+    } catch (error) {
+      console.error("Sync error:", error);
+      toast.error(error.response?.data?.detail || "Failed to sync to CRM");
+    } finally {
+      setSyncing(prev => ({ ...prev, [clientId]: false }));
+    }
+  };
+
   const filteredClients = clients.filter((client) => {
     const query = searchQuery.toLowerCase();
     return (
