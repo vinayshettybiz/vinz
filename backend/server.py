@@ -3051,6 +3051,38 @@ def generate_quote_html(client: dict, quote_events: list) -> str:
 
 # ==================== CRM DASHBOARD ====================
 
+@api_router.post("/crm/sync-all")
+async def sync_all_pending_to_crm(current_user: dict = Depends(require_admin)):
+    """Sync ALL pending closed clients to external CRM - Admin only"""
+    # Find all closed clients that haven't been synced
+    pending_clients = await db.clients.find(
+        {"status": "Closed", "$or": [{"crm_synced": False}, {"crm_synced": {"$exists": False}}]},
+        {"_id": 0}
+    ).to_list(None)
+    
+    results = {"success": 0, "failed": 0, "errors": []}
+    
+    for client in pending_clients:
+        crm_result = await sync_client_to_external_crm(client)
+        if crm_result.get("success"):
+            await db.clients.update_one(
+                {"id": client["id"]}, 
+                {"$set": {"crm_synced": True, "crm_synced_at": datetime.now(timezone.utc), "crm_sync_error": None}}
+            )
+            results["success"] += 1
+        else:
+            await db.clients.update_one(
+                {"id": client["id"]}, 
+                {"$set": {"crm_synced": False, "crm_sync_error": crm_result.get('error')}}
+            )
+            results["failed"] += 1
+            results["errors"].append({"client": client["customer_name"], "error": crm_result.get('error')})
+    
+    return {
+        "message": f"Synced {results['success']} clients, {results['failed']} failed",
+        "details": results
+    }
+
 @api_router.post("/crm/sync/{client_id}")
 async def manual_crm_sync(client_id: str, current_user: dict = Depends(get_current_user)):
     """Manually trigger CRM sync for a closed client"""
@@ -3081,7 +3113,7 @@ async def manual_crm_sync(client_id: str, current_user: dict = Depends(get_curre
 
 @api_router.get("/crm/closed-clients")
 async def get_crm_closed_clients(current_user: dict = Depends(get_current_user)):
-    """Get all closed clients for CRM dashboard - Auto-synced when status changes to Closed"""
+    """Get all closed clients for CRM dashboard - shows ALL clients for admin, own clients for sales agents"""
     # Only return clients with status "Closed"
     query = {"status": "Closed"}
     
