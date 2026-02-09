@@ -112,6 +112,70 @@ export default function ClientsPage() {
     }
   };
 
+  // Parse pasted data from Excel (tab-separated)
+  const parseBulkImportData = (text) => {
+    const lines = text.trim().split('\n');
+    const parsed = [];
+    
+    for (const line of lines) {
+      const cols = line.split('\t');
+      if (cols.length >= 1 && cols[0].trim()) {
+        parsed.push({
+          client_name: cols[0]?.trim() || '',
+          wedding_date: cols[1]?.trim() || '',
+          cp_status: cols[2]?.trim() || '',  // CP status
+          cv_status: cols[3]?.trim() || '',  // CV status
+          cp_deadline: cols[4]?.trim() || '',
+          cv_deadline: cols[5]?.trim() || '',
+          tp_status: cols[6]?.trim() || '',  // TP
+          tv_status: cols[7]?.trim() || '',  // TV
+          album_status: cols[8]?.trim() || '',
+          editor: cols[9]?.trim() || '',
+          remarks: cols[10]?.trim() || '',
+        });
+      }
+    }
+    return parsed;
+  };
+
+  const handleBulkImportPaste = (e) => {
+    const text = e.target.value;
+    setBulkImportData(text);
+    if (text.trim()) {
+      const parsed = parseBulkImportData(text);
+      setBulkImportParsed(parsed);
+    } else {
+      setBulkImportParsed([]);
+    }
+  };
+
+  const handleBulkImport = async () => {
+    if (bulkImportParsed.length === 0) {
+      toast.error('No data to import');
+      return;
+    }
+    
+    setImporting(true);
+    try {
+      const response = await clientAPI.bulkImport({ rows: bulkImportParsed });
+      setBulkImportResult(response.data);
+      if (response.data.imported_count > 0) {
+        toast.success(`Successfully imported ${response.data.imported_count} clients`);
+        fetchClients();
+      }
+    } catch (error) {
+      toast.error('Failed to import data');
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const resetBulkImport = () => {
+    setBulkImportData('');
+    setBulkImportParsed([]);
+    setBulkImportResult(null);
+  };
+
   const handleOpenDialog = (client = null) => {
     if (client) {
       setEditingClient(client);
