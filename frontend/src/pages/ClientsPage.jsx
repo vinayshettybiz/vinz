@@ -83,6 +83,27 @@ export default function ClientsPage() {
     }
   };
 
+  const fetchIntegrationConfig = async () => {
+    try {
+      const response = await clientAPI.getImportConfig();
+      setIntegrationConfig(response.data);
+      setShowIntegrationDialog(true);
+    } catch (error) {
+      toast.error('Failed to load integration config');
+    }
+  };
+
+  const copyToClipboard = async (text, field) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedField(field);
+      toast.success('Copied to clipboard');
+      setTimeout(() => setCopiedField(null), 2000);
+    } catch (error) {
+      toast.error('Failed to copy');
+    }
+  };
+
   const handleOpenDialog = (client = null) => {
     if (client) {
       setEditingClient(client);
