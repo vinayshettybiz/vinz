@@ -68,6 +68,13 @@ export default function ClientsPage() {
   const [showIntegrationDialog, setShowIntegrationDialog] = useState(false);
   const [integrationConfig, setIntegrationConfig] = useState(null);
   const [copiedField, setCopiedField] = useState(null);
+  
+  // Bulk Import state
+  const [showBulkImportDialog, setShowBulkImportDialog] = useState(false);
+  const [bulkImportData, setBulkImportData] = useState('');
+  const [bulkImportParsed, setBulkImportParsed] = useState([]);
+  const [bulkImportResult, setBulkImportResult] = useState(null);
+  const [importing, setImporting] = useState(false);
 
   useEffect(() => {
     fetchClients();
