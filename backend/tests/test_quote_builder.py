@@ -7,7 +7,7 @@ import requests
 import os
 import uuid
 
-BASE_URL = os.environ.get('REACT_APP_BACKEND_URL', 'https://production-handoff.preview.emergentagent.com').rstrip('/')
+BASE_URL = os.environ.get('REACT_APP_BACKEND_URL', 'https://event-resource-mgmt.preview.emergentagent.com').rstrip('/')
 
 # Test client ID from the context
 TEST_CLIENT_ID = "3bb57f35-31f0-4c07-bff0-66a40d87de22"
