@@ -271,7 +271,10 @@ async def sync_client_to_external_crm(client_data: dict) -> dict:
             response = await http_client.post(
                 EXTERNAL_CRM_ENDPOINT,
                 json=crm_payload,
-                headers={"Content-Type": "application/json"}
+                headers={
+                    "Content-Type": "application/json",
+                    "X-API-Key": EXTERNAL_CRM_API_KEY
+                }
             )
             
             if response.status_code in [200, 201]:
