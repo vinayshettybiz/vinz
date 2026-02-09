@@ -53,9 +53,67 @@ PAYMENT_STAGES = ["Advance", "2nd Payment", "Final Payment"]
 
 GST_RATE = 0.18
 
+# ==================== QUOTE & RESOURCE ALLOCATION CONSTANTS ====================
+
+# Event Types for Quote (user selects which events client needs coverage for)
+QUOTE_EVENT_TYPES = [
+    "Haldi",
+    "Mehendi",
+    "Sangeeth",
+    "Cocktail",
+    "Pellikutru",
+    "Pellikuduku",
+    "Wedding",
+    "Reception",
+    "Beegruoota",
+]
+
+# Resources that can be allocated per event
+QUOTE_RESOURCES = [
+    {"id": "photographers", "name": "Team of Photographers", "type": "count"},
+    {"id": "videographers", "name": "Team of Videographers", "type": "count"},
+    {"id": "drone", "name": "Drone", "type": "boolean"},
+    {"id": "led_walls", "name": "LED Walls", "type": "boolean"},
+    {"id": "live_stream", "name": "Live Stream", "type": "boolean"},
+]
+
+# Deliverables (for CRM - checked after Closed status)
+DELIVERABLES_LIST = [
+    {
+        "id": "timeless_frames",
+        "name": "Timeless Frames",
+        "description": "600-800 edited pictures, color-graded to perfection from the wedding festivities - including portraits, thematic shoots, capturing the essence of celebration."
+    },
+    {
+        "id": "cinematic_wedding_film",
+        "name": "Cinematic Wedding Film",
+        "description": "4-6 minute cinematic film from the wedding, tailored to your love story, encompassing the whole event. One beautifully crafted reel [the theme & concept will be decided during the creative process]"
+    },
+    {
+        "id": "full_feature_film",
+        "name": "The Full Feature Film",
+        "description": "A cinematic retelling of your celebration, running 60 minutes or more—crafted to capture every nuance, moment, and emotion."
+    },
+    {
+        "id": "albums",
+        "name": "Albums",
+        "description": "1 Signature Lightbucket Productions album with 175 pictures [30-35 leaflets]"
+    },
+    {
+        "id": "personalized_consultation",
+        "name": "Personalized Consultation",
+        "description": "Creative sessions with our Creative Director to plan your shoot."
+    },
+    {
+        "id": "secure_cloud_access",
+        "name": "Secure Cloud Access",
+        "description": "Exclusive and secure link to view all candid photographs and videos conveniently from anywhere."
+    },
+]
+
 # ==================== PRODUCTION HANDOFF CONSTANTS ====================
 
-# Services Offered Master List
+# Services Offered Master List (for production handoff - final locked scope)
 SERVICES_OFFERED_LIST = [
     {"id": "candid_photography", "name": "Candid Photography", "has_subfield": True, "subfield_label": "Number of photos promised", "subfield_type": "number"},
     {"id": "candid_videography", "name": "Candid Videography (Film)", "has_subfield": True, "subfield_label": "Duration", "subfield_type": "select", "subfield_options": ["8-10 minutes", "10-12 minutes"]},
@@ -73,16 +131,19 @@ SERVICES_OFFERED_LIST = [
     {"id": "live_streaming", "name": "Live Streaming", "has_subfield": False},
 ]
 
-# Event Types
+# Event Types (extended list for production)
 EVENT_TYPES = [
-    "House Ritual",
     "Haldi",
     "Mehendi",
     "Sangeeth",
     "Cocktail",
-    "Engagement",
+    "Pellikutru",
+    "Pellikuduku",
     "Wedding",
     "Reception",
+    "Beegruoota",
+    "House Ritual",
+    "Engagement",
     "House Entry",
     "Dinner Party",
     "Pre-Wedding",
