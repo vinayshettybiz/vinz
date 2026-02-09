@@ -33,6 +33,7 @@ const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 const ProductionHandoff = ({ clientId, clientStatus, isAdmin, clientData }) => {
   const [loading, setLoading] = useState(true);
+  const [downloading, setDownloading] = useState(false);
   const [client, setClient] = useState(clientData || null);
 
   useEffect(() => {
@@ -53,6 +54,38 @@ const ProductionHandoff = ({ clientId, clientStatus, isAdmin, clientData }) => {
       toast.error("Failed to load client data");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const downloadProductionPDF = async () => {
+    setDownloading(true);
+    try {
+      const response = await axios.get(`${API}/clients/${clientId}/production-pdf`);
+      const { html_content } = response.data;
+      
+      const printWindow = window.open('', '_blank');
+      printWindow.document.write(html_content);
+      printWindow.document.close();
+      printWindow.focus();
+      
+      const style = printWindow.document.createElement('style');
+      style.textContent = `
+        @media print {
+          body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        }
+      `;
+      printWindow.document.head.appendChild(style);
+      
+      setTimeout(() => {
+        printWindow.print();
+      }, 500);
+      
+      toast.success("Production sheet opened for download");
+    } catch (error) {
+      console.error("Error generating production PDF:", error);
+      toast.error(error.response?.data?.detail || "Failed to generate production sheet");
+    } finally {
+      setDownloading(false);
     }
   };
 
