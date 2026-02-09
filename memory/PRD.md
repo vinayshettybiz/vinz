@@ -211,8 +211,9 @@ Track sales revenue while separating GST amounts (which are a liability, not com
 
 ## Upcoming Tasks (P1)
 - CRM integration endpoint (`POST /api/clients/import`)
-- Production Handoff module integration for Closed clients
-- Workflow validation refinements
+- Dynamic cost calculation for quotes based on resources and deliverables
+- Clean up duplicate test data
+- Full User Acceptance Testing of Quote Builder → Production Handoff workflow
 
 ## Future Tasks (P2)
 - Invoice generation
