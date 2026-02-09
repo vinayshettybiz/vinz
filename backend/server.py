@@ -827,7 +827,7 @@ async def update_client(client_id: str, update: ClientUpdate, current_user: dict
                 "id": d_dict["id"],
                 "name": d_dict.get("name", ""),
                 "description": d_dict.get("description", ""),
-                "customValue": d_dict.get("customValue", ""),
+                "fields": d_dict.get("fields", {}),
             })
         update_data["selected_deliverables"] = selected_deliverables
     
