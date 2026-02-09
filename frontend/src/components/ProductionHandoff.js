@@ -1,26 +1,7 @@
 import { useState, useEffect } from "react";
 import axios from "axios";
-import { Button } from "./ui/button";
-import { Input } from "./ui/input";
 import { Badge } from "./ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "./ui/card";
-import { Checkbox } from "./ui/checkbox";
-import { Label } from "./ui/label";
-import { Textarea } from "./ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "./ui/select";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "./ui/dialog";
 import {
   Table,
   TableBody,
@@ -31,274 +12,74 @@ import {
 } from "./ui/table";
 import { toast } from "sonner";
 import {
-  Plus,
-  Trash2,
   Lock,
-  Unlock,
   Calendar,
   CheckCircle,
   AlertCircle,
   Loader2,
-  Save,
   ClipboardList,
+  Camera,
+  Video,
+  Package,
+  Users,
+  MapPin,
+  Check,
 } from "lucide-react";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
-const ProductionHandoff = ({ clientId, clientStatus, isAdmin }) => {
+const ProductionHandoff = ({ clientId, clientStatus, isAdmin, clientData }) => {
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [handoffData, setHandoffData] = useState(null);
-  
-  // Reference data
-  const [servicesList, setServicesList] = useState([]);
-  const [eventTypes, setEventTypes] = useState([]);
-  const [eventServices, setEventServices] = useState([]);
-  
-  // Form state
-  const [selectedServices, setSelectedServices] = useState({});
-  const [events, setEvents] = useState([]);
-  const [allocations, setAllocations] = useState({});
-  
-  // Modal state
-  const [isEventModalOpen, setIsEventModalOpen] = useState(false);
-  const [newEvent, setNewEvent] = useState({ event_date: "", event_type: "", special_requirements: "" });
+  const [client, setClient] = useState(clientData || null);
 
   useEffect(() => {
-    fetchReferenceData();
-    if (clientStatus === "Closed") {
-      fetchHandoffData();
+    if (clientData) {
+      setClient(clientData);
+      setLoading(false);
     } else {
-      setLoading(false);
+      fetchClientData();
     }
-  }, [clientId, clientStatus]);
+  }, [clientId, clientData]);
 
-  const fetchReferenceData = async () => {
+  const fetchClientData = async () => {
     try {
-      const [servicesRes, eventTypesRes, eventServicesRes] = await Promise.all([
-        axios.get(`${API}/reference/services-offered`),
-        axios.get(`${API}/reference/event-types`),
-        axios.get(`${API}/reference/event-services`),
-      ]);
-      setServicesList(servicesRes.data.services);
-      setEventTypes(eventTypesRes.data.event_types);
-      setEventServices(eventServicesRes.data.services);
+      const res = await axios.get(`${API}/clients/${clientId}`);
+      setClient(res.data);
     } catch (error) {
-      console.error("Error fetching reference data:", error);
-    }
-  };
-
-  const fetchHandoffData = async () => {
-    try {
-      const res = await axios.get(`${API}/clients/${clientId}/production-handoff`);
-      setHandoffData(res.data);
-      
-      // Populate selected services
-      if (res.data.services_offered?.services) {
-        const servicesMap = {};
-        res.data.services_offered.services.forEach(s => {
-          servicesMap[s.service_id] = {
-            selected: true,
-            subfield_value: s.subfield_value || ""
-          };
-        });
-        setSelectedServices(servicesMap);
-      }
-      
-      // Populate events
-      setEvents(res.data.events || []);
-      
-      // Populate allocations
-      if (res.data.allocations) {
-        const allocMap = {};
-        res.data.allocations.forEach(a => {
-          const key = `${a.event_id}_${a.service_id}`;
-          allocMap[key] = a.quantity;
-        });
-        setAllocations(allocMap);
-      }
-    } catch (error) {
-      console.error("Error fetching handoff data:", error);
-      toast.error("Failed to load production handoff data");
+      console.error("Error fetching client data:", error);
+      toast.error("Failed to load client data");
     } finally {
       setLoading(false);
     }
   };
 
-  const handleServiceToggle = (serviceId, checked) => {
-    setSelectedServices(prev => ({
-      ...prev,
-      [serviceId]: {
-        selected: checked,
-        subfield_value: checked ? (prev[serviceId]?.subfield_value || "") : ""
-      }
-    }));
-  };
-
-  const handleSubfieldChange = (serviceId, value) => {
-    setSelectedServices(prev => ({
-      ...prev,
-      [serviceId]: {
-        ...prev[serviceId],
-        subfield_value: value
-      }
-    }));
-  };
-
-  const saveServices = async () => {
-    const services = Object.entries(selectedServices)
-      .filter(([_, v]) => v.selected)
-      .map(([serviceId, data]) => ({
-        service_id: serviceId,
-        subfield_value: data.subfield_value || null
-      }));
-    
-    if (services.length === 0) {
-      toast.error("Please select at least one service");
-      return;
-    }
-    
-    // Validate subfields
-    for (const service of services) {
-      const serviceInfo = servicesList.find(s => s.id === service.service_id);
-      if (serviceInfo?.has_subfield && !service.subfield_value) {
-        toast.error(`Please fill the required field for ${serviceInfo.name}`);
-        return;
-      }
-    }
-    
-    setSaving(true);
-    try {
-      await axios.post(`${API}/clients/${clientId}/services-offered`, {
-        client_id: clientId,
-        services
-      });
-      toast.success("Services saved successfully");
-      fetchHandoffData();
-    } catch (error) {
-      toast.error(error.response?.data?.detail || "Failed to save services");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const addEvent = async () => {
-    if (!newEvent.event_date || !newEvent.event_type) {
-      toast.error("Please fill event date and type");
-      return;
-    }
-    
-    setSaving(true);
-    try {
-      await axios.post(`${API}/clients/${clientId}/events`, {
-        client_id: clientId,
-        ...newEvent
-      });
-      toast.success("Event added successfully");
-      setIsEventModalOpen(false);
-      setNewEvent({ event_date: "", event_type: "", special_requirements: "" });
-      fetchHandoffData();
-    } catch (error) {
-      toast.error(error.response?.data?.detail || "Failed to add event");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const deleteEvent = async (eventId) => {
-    if (!confirm("Delete this event and its allocations?")) return;
-    
-    try {
-      await axios.delete(`${API}/clients/${clientId}/events/${eventId}`);
-      toast.success("Event deleted");
-      fetchHandoffData();
-    } catch (error) {
-      toast.error(error.response?.data?.detail || "Failed to delete event");
-    }
-  };
-
-  const handleAllocationChange = (eventId, serviceId, quantity) => {
-    const key = `${eventId}_${serviceId}`;
-    setAllocations(prev => ({
-      ...prev,
-      [key]: quantity === "" ? "" : parseInt(quantity) || 0
-    }));
-  };
-
-  const saveAllocations = async () => {
-    // Build allocations array
-    const allocationsList = [];
-    Object.entries(allocations).forEach(([key, quantity]) => {
-      if (quantity && quantity > 0) {
-        const [eventId, serviceId] = key.split("_");
-        allocationsList.push({
-          client_id: clientId,
-          event_id: eventId,
-          service_id: serviceId,
-          quantity: parseInt(quantity)
-        });
-      }
-    });
-    
-    if (allocationsList.length === 0) {
-      toast.error("Please allocate at least one service to an event");
-      return;
-    }
-    
-    setSaving(true);
-    try {
-      await axios.post(`${API}/clients/${clientId}/event-allocations`, allocationsList);
-      toast.success("Allocations saved successfully");
-      fetchHandoffData();
-    } catch (error) {
-      toast.error(error.response?.data?.detail || "Failed to save allocations");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const lockHandoff = async () => {
-    if (!confirm("Lock production handoff? Changes will require Admin approval after this.")) return;
-    
-    setSaving(true);
-    try {
-      await axios.post(`${API}/clients/${clientId}/production-handoff/lock`);
-      toast.success("Production handoff locked successfully");
-      fetchHandoffData();
-    } catch (error) {
-      toast.error(error.response?.data?.detail || "Failed to lock");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const unlockHandoff = async () => {
-    if (!confirm("Unlock production handoff? This action will be logged.")) return;
-    
-    setSaving(true);
-    try {
-      await axios.post(`${API}/clients/${clientId}/production-handoff/unlock`);
-      toast.success("Production handoff unlocked");
-      fetchHandoffData();
-    } catch (error) {
-      toast.error(error.response?.data?.detail || "Failed to unlock");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  // Check which services are offered (for allocation validation)
-  const offeredServiceIds = Object.entries(selectedServices)
-    .filter(([_, v]) => v.selected)
-    .map(([id]) => id);
-
+  // Show message for non-closed clients
   if (clientStatus !== "Closed") {
     return (
-      <Card className="border-gray-100 bg-gray-50">
-        <CardContent className="p-6">
-          <div className="flex items-center gap-3 text-gray-500">
-            <AlertCircle className="w-5 h-5" />
-            <p>Production Handoff is only available for <strong>Closed</strong> clients.</p>
+      <Card className="border-gray-100 bg-gradient-to-br from-gray-50 to-white" data-testid="production-handoff-locked">
+        <CardContent className="p-8">
+          <div className="flex flex-col items-center justify-center text-center space-y-4">
+            <div className="w-16 h-16 rounded-full bg-amber-50 flex items-center justify-center">
+              <Lock className="w-8 h-8 text-amber-500" />
+            </div>
+            <div>
+              <h3 className="text-lg font-semibold text-gray-800 mb-2">Production Handoff Not Available</h3>
+              <p className="text-gray-500 max-w-md">
+                Production Handoff is only available for <strong className="text-amber-600">Closed</strong> clients.
+                The client must receive an advance payment and be marked as Closed before the production team can access this view.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 text-sm text-gray-400 mt-4">
+              <span className="px-3 py-1 bg-gray-100 rounded-full">Current Status:</span>
+              <Badge variant="outline" className={
+                clientStatus === "Potential" ? "bg-blue-50 text-blue-700 border-blue-200" :
+                clientStatus === "Awaiting Advance" ? "bg-amber-50 text-amber-700 border-amber-200" :
+                clientStatus === "Lost" ? "bg-red-50 text-red-700 border-red-200" :
+                "bg-gray-50 text-gray-700 border-gray-200"
+              }>
+                {clientStatus}
+              </Badge>
+            </div>
           </div>
         </CardContent>
       </Card>
@@ -315,275 +96,382 @@ const ProductionHandoff = ({ clientId, clientStatus, isAdmin }) => {
     );
   }
 
-  const isLocked = handoffData?.is_locked;
+  const quoteEvents = client?.quote_events || [];
+  const selectedDeliverables = client?.selected_deliverables || [];
+
+  // Group events by date for display
+  const eventsByDate = quoteEvents.reduce((acc, event) => {
+    const date = event.event_date || "TBD";
+    if (!acc[date]) acc[date] = [];
+    acc[date].push(event);
+    return acc;
+  }, {});
+
+  const getTotalCrew = (event) => {
+    return (event.photographers || 0) + (event.videographers || 0);
+  };
+
+  // Check if any equipment is allocated across all events
+  const hasAnyDrone = quoteEvents.some(e => e.drone);
+  const hasAnyLedWalls = quoteEvents.some(e => e.led_walls);
+  const hasAnyLiveStream = quoteEvents.some(e => e.live_stream);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-testid="production-handoff">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <ClipboardList className="w-6 h-6 text-[#7C9082]" />
           <h2 className="text-xl font-semibold text-gray-800">Production Handoff</h2>
-          {isLocked && (
-            <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200">
-              <Lock className="w-3 h-3 mr-1" /> Locked
-            </Badge>
-          )}
-        </div>
-        <div className="flex items-center gap-2">
-          {isLocked && isAdmin && (
-            <Button variant="outline" size="sm" onClick={unlockHandoff} disabled={saving}>
-              <Unlock className="w-4 h-4 mr-1" /> Unlock (Admin)
-            </Button>
-          )}
-          {!isLocked && handoffData?.can_be_locked && (
-            <Button variant="default" size="sm" onClick={lockHandoff} disabled={saving} className="bg-[#7C9082] hover:bg-[#6B7F70]">
-              <Lock className="w-4 h-4 mr-1" /> Lock Handoff
-            </Button>
-          )}
+          <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
+            <Lock className="w-3 h-3 mr-1" /> Finalized
+          </Badge>
         </div>
       </div>
 
-      {/* Module 1: Services Offered */}
+      {/* Info Banner */}
+      <div className="p-4 bg-gradient-to-r from-green-50 to-emerald-50 rounded-lg border border-green-100">
+        <div className="flex items-start gap-3">
+          <CheckCircle className="w-5 h-5 text-green-600 mt-0.5 shrink-0" />
+          <div>
+            <p className="text-sm font-medium text-green-800">
+              Quote Finalized - Ready for Production
+            </p>
+            <p className="text-sm text-green-600 mt-1">
+              This client has paid the advance and the quote is locked. The production team can use this as the final scope of work.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Client Summary Card */}
+      <Card className="border-gray-100">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-lg flex items-center gap-2">
+            <Users className="w-5 h-5 text-blue-600" />
+            Client Summary
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="p-3 bg-gray-50 rounded-lg">
+              <p className="text-xs uppercase text-gray-500 mb-1">Client</p>
+              <p className="font-medium text-gray-800">{client?.customer_name || "-"}</p>
+            </div>
+            <div className="p-3 bg-gray-50 rounded-lg">
+              <p className="text-xs uppercase text-gray-500 mb-1">Primary Event Date</p>
+              <p className="font-medium text-gray-800 flex items-center gap-1">
+                <Calendar className="w-4 h-4 text-gray-400" />
+                {client?.event_date || "-"}
+              </p>
+            </div>
+            <div className="p-3 bg-gray-50 rounded-lg">
+              <p className="text-xs uppercase text-gray-500 mb-1">Location</p>
+              <p className="font-medium text-gray-800 flex items-center gap-1">
+                <MapPin className="w-4 h-4 text-gray-400" />
+                {client?.location || "-"}
+              </p>
+            </div>
+            <div className="p-3 bg-gray-50 rounded-lg">
+              <p className="text-xs uppercase text-gray-500 mb-1">Total Events</p>
+              <p className="font-medium text-gray-800">{quoteEvents.length} events</p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Events & Resource Allocation */}
       <Card className="border-gray-100">
         <CardHeader>
           <CardTitle className="text-lg flex items-center gap-2">
-            <CheckCircle className="w-5 h-5 text-green-600" />
-            Services Offered (Master Scope)
+            <Calendar className="w-5 h-5 text-blue-600" />
+            Events & Resource Allocation
           </CardTitle>
           <CardDescription>
-            Select all services promised to the client. This becomes the contractual service scope.
+            Finalized event schedule and crew allocation for this project.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {servicesList.map(service => (
-              <div key={service.id} className="flex flex-col gap-2 p-3 rounded-lg border border-gray-100 hover:border-gray-200 transition-colors">
-                <div className="flex items-center gap-3">
-                  <Checkbox
-                    id={service.id}
-                    checked={selectedServices[service.id]?.selected || false}
-                    onCheckedChange={(checked) => handleServiceToggle(service.id, checked)}
-                    disabled={isLocked}
-                  />
-                  <Label htmlFor={service.id} className="font-medium cursor-pointer">
-                    {service.name}
-                  </Label>
-                </div>
-                
-                {service.has_subfield && selectedServices[service.id]?.selected && (
-                  <div className="ml-7">
-                    {service.subfield_type === "select" ? (
-                      <Select
-                        value={selectedServices[service.id]?.subfield_value || ""}
-                        onValueChange={(v) => handleSubfieldChange(service.id, v)}
-                        disabled={isLocked}
-                      >
-                        <SelectTrigger className="w-full h-9">
-                          <SelectValue placeholder={service.subfield_label} />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {service.subfield_options?.map(opt => (
-                            <SelectItem key={opt} value={opt}>{opt}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    ) : (
-                      <Input
-                        type={service.subfield_type === "number" ? "number" : "text"}
-                        placeholder={service.subfield_label}
-                        value={selectedServices[service.id]?.subfield_value || ""}
-                        onChange={(e) => handleSubfieldChange(service.id, e.target.value)}
-                        disabled={isLocked}
-                        className="h-9"
-                      />
-                    )}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-          
-          {!isLocked && (
-            <div className="mt-4 flex justify-end">
-              <Button onClick={saveServices} disabled={saving} className="bg-[#7C9082] hover:bg-[#6B7F70]">
-                {saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
-                Save Services
-              </Button>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Module 2: Events & Allocations */}
-      <Card className="border-gray-100">
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <div>
-              <CardTitle className="text-lg flex items-center gap-2">
-                <Calendar className="w-5 h-5 text-blue-600" />
-                Events & Resource Allocation
-              </CardTitle>
-              <CardDescription>
-                Define event dates and allocate resources for each event.
-              </CardDescription>
-            </div>
-            {!isLocked && (
-              <Button variant="outline" size="sm" onClick={() => setIsEventModalOpen(true)}>
-                <Plus className="w-4 h-4 mr-1" /> Add Event
-              </Button>
-            )}
-          </div>
-        </CardHeader>
-        <CardContent>
-          {events.length === 0 ? (
-            <div className="text-center py-8 text-gray-500">
-              <Calendar className="w-10 h-10 mx-auto mb-2 text-gray-300" />
-              <p>No events added yet. Click "Add Event" to create your first event.</p>
+          {quoteEvents.length === 0 ? (
+            <div className="text-center py-12 text-gray-500">
+              <AlertCircle className="w-12 h-12 mx-auto mb-3 text-gray-300" />
+              <p className="mb-2">No events were added to this quote.</p>
+              <p className="text-sm text-gray-400">The sales team did not add any event details.</p>
             </div>
           ) : (
-            <>
-              {/* Events List */}
-              <div className="mb-6 space-y-3">
-                {events.map(event => (
-                  <div key={event.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                    <div className="flex items-center gap-4">
-                      <Badge variant="outline" className="bg-blue-50 text-blue-700">
-                        {event.event_type}
-                      </Badge>
-                      <span className="text-sm text-gray-600">{event.event_date}</span>
-                      {event.special_requirements && (
-                        <span className="text-xs text-gray-400 italic">"{event.special_requirements}"</span>
-                      )}
-                    </div>
-                    {!isLocked && (
-                      <Button variant="ghost" size="sm" onClick={() => deleteEvent(event.id)} className="text-red-500 hover:text-red-700">
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
-                    )}
-                  </div>
-                ))}
-              </div>
-
-              {/* Allocation Matrix */}
-              {offeredServiceIds.length > 0 && events.length > 0 && (
-                <div>
-                  <h4 className="font-medium text-gray-700 mb-3">Service Allocation Matrix</h4>
-                  <div className="overflow-x-auto border rounded-lg">
-                    <Table>
-                      <TableHeader>
-                        <TableRow className="bg-gray-50">
-                          <TableHead className="font-semibold">Service</TableHead>
-                          {events.map(event => (
-                            <TableHead key={event.id} className="text-center min-w-[100px]">
-                              <div className="text-xs">
-                                <div className="font-medium">{event.event_type}</div>
-                                <div className="text-gray-400">{event.event_date}</div>
-                              </div>
-                            </TableHead>
-                          ))}
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {eventServices
-                          .filter(s => offeredServiceIds.includes(s.id))
-                          .map(service => (
-                            <TableRow key={service.id}>
-                              <TableCell className="font-medium">{service.name}</TableCell>
-                              {events.map(event => {
-                                const key = `${event.id}_${service.id}`;
-                                return (
-                                  <TableCell key={event.id} className="text-center p-2">
-                                    <Input
-                                      type="number"
-                                      min="0"
-                                      placeholder="-"
-                                      value={allocations[key] || ""}
-                                      onChange={(e) => handleAllocationChange(event.id, service.id, e.target.value)}
-                                      disabled={isLocked}
-                                      className="w-16 h-8 text-center mx-auto"
-                                    />
-                                  </TableCell>
-                                );
-                              })}
-                            </TableRow>
-                          ))}
-                      </TableBody>
-                    </Table>
-                  </div>
+            <div className="overflow-x-auto border rounded-lg">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-gray-800 text-white">
+                    <TableHead className="text-white font-semibold w-48">LIGHTBUCKET PRODUCTIONS</TableHead>
+                    {Object.entries(eventsByDate).map(([date, events]) => (
+                      <TableHead 
+                        key={date} 
+                        colSpan={events.length}
+                        className="text-center text-white font-semibold border-l border-gray-700"
+                      >
+                        {date}
+                      </TableHead>
+                    ))}
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {/* Venue Row */}
+                  <TableRow className="bg-gray-100">
+                    <TableCell className="font-semibold">Venue</TableCell>
+                    {Object.entries(eventsByDate).map(([date, events]) => (
+                      <TableCell 
+                        key={`venue-${date}`} 
+                        colSpan={events.length}
+                        className="text-center border-l"
+                      >
+                        {events[0]?.venue || client?.venue || client?.location || "-"}
+                      </TableCell>
+                    ))}
+                  </TableRow>
                   
-                  {!isLocked && (
-                    <div className="mt-4 flex justify-end">
-                      <Button onClick={saveAllocations} disabled={saving} className="bg-[#7C9082] hover:bg-[#6B7F70]">
-                        {saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
-                        Save Allocations
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              )}
-              
-              {offeredServiceIds.length === 0 && (
-                <div className="p-4 bg-amber-50 rounded-lg border border-amber-100">
-                  <p className="text-sm text-amber-700">
-                    <AlertCircle className="w-4 h-4 inline mr-1" />
-                    Please save Services Offered first to enable allocation matrix.
-                  </p>
-                </div>
-              )}
-            </>
+                  {/* Event Type Row */}
+                  <TableRow className="bg-green-50">
+                    <TableCell className="font-semibold">Event</TableCell>
+                    {quoteEvents.map((event, idx) => (
+                      <TableCell key={`event-${idx}`} className="text-center border-l">
+                        <span className="font-medium text-green-700">{event.event_type}</span>
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                  
+                  {/* Photographers Row */}
+                  <TableRow>
+                    <TableCell className="flex items-center gap-2">
+                      <Camera className="w-4 h-4 text-gray-500" />
+                      Team of Photographers
+                    </TableCell>
+                    {quoteEvents.map((event, idx) => (
+                      <TableCell key={`photo-${idx}`} className="text-center border-l">
+                        {event.photographers > 0 ? (
+                          <span className="flex items-center justify-center gap-1 font-medium">
+                            <Check className="w-4 h-4 text-green-600" />
+                            {event.photographers}
+                          </span>
+                        ) : (
+                          <span className="text-gray-300">-</span>
+                        )}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                  
+                  {/* Videographers Row */}
+                  <TableRow>
+                    <TableCell className="flex items-center gap-2">
+                      <Video className="w-4 h-4 text-gray-500" />
+                      Team of Videographers
+                    </TableCell>
+                    {quoteEvents.map((event, idx) => (
+                      <TableCell key={`video-${idx}`} className="text-center border-l">
+                        {event.videographers > 0 ? (
+                          <span className="flex items-center justify-center gap-1 font-medium">
+                            <Check className="w-4 h-4 text-green-600" />
+                            {event.videographers}
+                          </span>
+                        ) : (
+                          <span className="text-gray-300">-</span>
+                        )}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                  
+                  {/* Drone Row */}
+                  <TableRow>
+                    <TableCell>Drone</TableCell>
+                    {quoteEvents.map((event, idx) => (
+                      <TableCell key={`drone-${idx}`} className="text-center border-l">
+                        {event.drone ? (
+                          <Check className="w-4 h-4 text-green-600 mx-auto" />
+                        ) : (
+                          <span className="text-gray-300">-</span>
+                        )}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                  
+                  {/* LED Walls Row */}
+                  <TableRow>
+                    <TableCell>LED Walls</TableCell>
+                    {quoteEvents.map((event, idx) => (
+                      <TableCell key={`led-${idx}`} className="text-center border-l">
+                        {event.led_walls ? (
+                          <Check className="w-4 h-4 text-green-600 mx-auto" />
+                        ) : (
+                          <span className="text-gray-300">-</span>
+                        )}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                  
+                  {/* Live Stream Row */}
+                  <TableRow>
+                    <TableCell>Live Stream</TableCell>
+                    {quoteEvents.map((event, idx) => (
+                      <TableCell key={`live-${idx}`} className="text-center border-l">
+                        {event.live_stream ? (
+                          <Check className="w-4 h-4 text-green-600 mx-auto" />
+                        ) : (
+                          <span className="text-gray-300">-</span>
+                        )}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                  
+                  {/* Total Crew Row */}
+                  <TableRow className="bg-gray-100 font-semibold">
+                    <TableCell className="flex items-center gap-2">
+                      <Users className="w-4 h-4 text-gray-600" />
+                      Total Crew
+                    </TableCell>
+                    {quoteEvents.map((event, idx) => (
+                      <TableCell key={`total-${idx}`} className="text-center border-l font-bold text-[#7C9082]">
+                        {getTotalCrew(event)}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                </TableBody>
+              </Table>
+            </div>
           )}
         </CardContent>
       </Card>
 
-      {/* Add Event Modal */}
-      <Dialog open={isEventModalOpen} onOpenChange={setIsEventModalOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Add Event</DialogTitle>
-            <DialogDescription>Add a new event date for this client.</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 mt-4">
-            <div className="space-y-2">
-              <Label>Event Date *</Label>
-              <Input
-                type="date"
-                value={newEvent.event_date}
-                onChange={(e) => setNewEvent({ ...newEvent, event_date: e.target.value })}
-              />
+      {/* Deliverables */}
+      <Card className="border-gray-100">
+        <CardHeader>
+          <CardTitle className="text-lg flex items-center gap-2">
+            <Package className="w-5 h-5 text-purple-600" />
+            Finalized Deliverables
+            {selectedDeliverables.length > 0 && (
+              <Badge variant="outline" className="bg-purple-50 text-purple-700 ml-2">
+                {selectedDeliverables.length} items
+              </Badge>
+            )}
+          </CardTitle>
+          <CardDescription>
+            Confirmed deliverables promised to the client. This is the final scope.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {selectedDeliverables.length === 0 ? (
+            <div className="text-center py-12 text-gray-500">
+              <Package className="w-12 h-12 mx-auto mb-3 text-gray-300" />
+              <p className="mb-2">No deliverables were selected for this quote.</p>
+              <p className="text-sm text-gray-400">The sales team did not add any deliverables.</p>
             </div>
-            <div className="space-y-2">
-              <Label>Event Type *</Label>
-              <Select value={newEvent.event_type} onValueChange={(v) => setNewEvent({ ...newEvent, event_type: v })}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select event type" />
-                </SelectTrigger>
-                <SelectContent>
-                  {eventTypes.map(type => (
-                    <SelectItem key={type} value={type}>{type}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+          ) : (
+            <div className="space-y-3">
+              {selectedDeliverables.map((deliverable, index) => {
+                const isCustom = deliverable.id?.startsWith('custom_');
+                const hasFields = deliverable.fields && Object.keys(deliverable.fields).length > 0;
+                
+                return (
+                  <div 
+                    key={deliverable.id || index}
+                    className={`p-4 rounded-lg border ${
+                      isCustom 
+                        ? "bg-amber-50 border-amber-200" 
+                        : "bg-purple-50 border-purple-200"
+                    }`}
+                  >
+                    <div className="flex items-start gap-3">
+                      <div className="w-6 h-6 rounded-full bg-white flex items-center justify-center shrink-0 mt-0.5">
+                        <Check className={`w-4 h-4 ${isCustom ? "text-amber-600" : "text-purple-600"}`} />
+                      </div>
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className={`font-medium ${isCustom ? "text-amber-800" : "text-purple-800"}`}>
+                            {deliverable.name}
+                          </span>
+                          {isCustom && (
+                            <Badge variant="outline" className="bg-amber-100 text-amber-700 text-xs">
+                              Custom
+                            </Badge>
+                          )}
+                        </div>
+                        {deliverable.description && (
+                          <p className={`text-sm mt-1 ${isCustom ? "text-amber-600" : "text-purple-600"}`}>
+                            {deliverable.description}
+                          </p>
+                        )}
+                        {hasFields && (
+                          <div className="mt-2 flex flex-wrap gap-2">
+                            {Object.entries(deliverable.fields).map(([key, value]) => {
+                              if (!value) return null;
+                              // Format the key for display
+                              const label = key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+                              return (
+                                <Badge 
+                                  key={key} 
+                                  variant="outline" 
+                                  className="bg-white text-purple-700 border-purple-300"
+                                >
+                                  {label}: {value}
+                                </Badge>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
-            <div className="space-y-2">
-              <Label>Special Requirements (Optional)</Label>
-              <Textarea
-                placeholder="e.g., Focus on rituals, Special bride entry coverage..."
-                value={newEvent.special_requirements}
-                onChange={(e) => setNewEvent({ ...newEvent, special_requirements: e.target.value })}
-                rows={3}
-              />
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Equipment Summary */}
+      {(hasAnyDrone || hasAnyLedWalls || hasAnyLiveStream) && (
+        <Card className="border-gray-100">
+          <CardHeader>
+            <CardTitle className="text-lg flex items-center gap-2">
+              <CheckCircle className="w-5 h-5 text-green-600" />
+              Equipment Requirements
+            </CardTitle>
+            <CardDescription>
+              Special equipment needed for this project.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="flex flex-wrap gap-3">
+              {hasAnyDrone && (
+                <div className="flex items-center gap-2 px-4 py-2 bg-blue-50 rounded-lg border border-blue-200">
+                  <Check className="w-4 h-4 text-blue-600" />
+                  <span className="font-medium text-blue-700">Drone Coverage</span>
+                  <span className="text-sm text-blue-500">
+                    ({quoteEvents.filter(e => e.drone).map(e => e.event_type).join(", ")})
+                  </span>
+                </div>
+              )}
+              {hasAnyLedWalls && (
+                <div className="flex items-center gap-2 px-4 py-2 bg-purple-50 rounded-lg border border-purple-200">
+                  <Check className="w-4 h-4 text-purple-600" />
+                  <span className="font-medium text-purple-700">LED Walls</span>
+                  <span className="text-sm text-purple-500">
+                    ({quoteEvents.filter(e => e.led_walls).map(e => e.event_type).join(", ")})
+                  </span>
+                </div>
+              )}
+              {hasAnyLiveStream && (
+                <div className="flex items-center gap-2 px-4 py-2 bg-green-50 rounded-lg border border-green-200">
+                  <Check className="w-4 h-4 text-green-600" />
+                  <span className="font-medium text-green-700">Live Streaming</span>
+                  <span className="text-sm text-green-500">
+                    ({quoteEvents.filter(e => e.live_stream).map(e => e.event_type).join(", ")})
+                  </span>
+                </div>
+              )}
             </div>
-            <div className="flex justify-end gap-2 mt-4">
-              <Button variant="outline" onClick={() => setIsEventModalOpen(false)}>Cancel</Button>
-              <Button onClick={addEvent} disabled={saving} className="bg-[#7C9082] hover:bg-[#6B7F70]">
-                {saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Plus className="w-4 h-4 mr-2" />}
-                Add Event
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 };
