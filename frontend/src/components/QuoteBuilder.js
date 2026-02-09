@@ -42,6 +42,8 @@ import {
   Check,
   X,
   Users,
+  Package,
+  CheckCircle,
 } from "lucide-react";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
@@ -51,6 +53,7 @@ const QuoteBuilder = ({ clientId, clientData, isLocked, onUpdate }) => {
   const [saving, setSaving] = useState(false);
   const [eventTypes, setEventTypes] = useState([]);
   const [resources, setResources] = useState([]);
+  const [deliverablesList, setDeliverablesList] = useState([]);
   
   // Quote events state
   const [quoteEvents, setQuoteEvents] = useState([]);
@@ -65,23 +68,36 @@ const QuoteBuilder = ({ clientId, clientData, isLocked, onUpdate }) => {
     led_walls: false,
     live_stream: false,
   });
+  
+  // Deliverables selection state
+  const [selectedDeliverables, setSelectedDeliverables] = useState({});
 
   useEffect(() => {
     fetchReferenceData();
     if (clientData?.quote_events) {
       setQuoteEvents(clientData.quote_events);
     }
+    if (clientData?.selected_deliverables) {
+      // Convert array to object for easy checkbox management
+      const deliverablesMap = {};
+      clientData.selected_deliverables.forEach(d => {
+        deliverablesMap[d.id] = { selected: true, customValue: d.customValue || "" };
+      });
+      setSelectedDeliverables(deliverablesMap);
+    }
     setLoading(false);
   }, [clientData]);
 
   const fetchReferenceData = async () => {
     try {
-      const [eventTypesRes, resourcesRes] = await Promise.all([
+      const [eventTypesRes, resourcesRes, deliverablesRes] = await Promise.all([
         axios.get(`${API}/reference/quote-event-types`),
         axios.get(`${API}/reference/quote-resources`),
+        axios.get(`${API}/reference/deliverables`),
       ]);
       setEventTypes(eventTypesRes.data.event_types || []);
       setResources(resourcesRes.data.resources || []);
+      setDeliverablesList(deliverablesRes.data.deliverables || []);
     } catch (error) {
       console.error("Error fetching reference data:", error);
     }
@@ -126,21 +142,49 @@ const QuoteBuilder = ({ clientId, clientData, isLocked, onUpdate }) => {
     setQuoteEvents(updated);
   };
 
-  const saveQuoteEvents = async () => {
+  const toggleDeliverable = (id, checked) => {
+    setSelectedDeliverables(prev => ({
+      ...prev,
+      [id]: { selected: checked, customValue: prev[id]?.customValue || "" }
+    }));
+  };
+
+  const updateDeliverableValue = (id, value) => {
+    setSelectedDeliverables(prev => ({
+      ...prev,
+      [id]: { ...prev[id], customValue: value }
+    }));
+  };
+
+  const saveQuote = async () => {
     if (quoteEvents.length === 0) {
       toast.error("Please add at least one event to the quote");
       return;
     }
     
+    // Convert selected deliverables to array
+    const deliverables = Object.entries(selectedDeliverables)
+      .filter(([_, v]) => v.selected)
+      .map(([id, data]) => {
+        const deliverableInfo = deliverablesList.find(d => d.id === id);
+        return {
+          id,
+          name: deliverableInfo?.name || id,
+          description: deliverableInfo?.description || "",
+          customValue: data.customValue || ""
+        };
+      });
+    
     setSaving(true);
     try {
       await axios.put(`${API}/clients/${clientId}`, {
         quote_events: quoteEvents,
+        selected_deliverables: deliverables,
       });
-      toast.success("Quote events saved successfully");
+      toast.success("Quote saved successfully");
       if (onUpdate) onUpdate();
     } catch (error) {
-      toast.error(error.response?.data?.detail || "Failed to save quote events");
+      toast.error(error.response?.data?.detail || "Failed to save quote");
     } finally {
       setSaving(false);
     }
@@ -190,6 +234,9 @@ const QuoteBuilder = ({ clientId, clientData, isLocked, onUpdate }) => {
     return (event.photographers || 0) + (event.videographers || 0);
   };
 
+  // Count selected deliverables
+  const selectedDeliverablesCount = Object.values(selectedDeliverables).filter(v => v.selected).length;
+
   if (loading) {
     return (
       <Card className="border-gray-100">
@@ -214,7 +261,7 @@ const QuoteBuilder = ({ clientId, clientData, isLocked, onUpdate }) => {
           )}
         </div>
         <div className="flex items-center gap-2">
-          {quoteEvents.length > 0 && (
+          {(quoteEvents.length > 0 || selectedDeliverablesCount > 0) && (
             <Button 
               variant="outline" 
               size="sm" 
@@ -236,6 +283,74 @@ const QuoteBuilder = ({ clientId, clientData, isLocked, onUpdate }) => {
           )}
         </div>
       </div>
+
+      {/* Deliverables Selection */}
+      <Card className="border-gray-100">
+        <CardHeader>
+          <CardTitle className="text-lg flex items-center gap-2">
+            <Package className="w-5 h-5 text-purple-600" />
+            Deliverables
+            {selectedDeliverablesCount > 0 && (
+              <Badge variant="outline" className="bg-purple-50 text-purple-700 ml-2">
+                {selectedDeliverablesCount} selected
+              </Badge>
+            )}
+          </CardTitle>
+          <CardDescription>
+            Select the deliverables included in this quote package.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {deliverablesList.map((deliverable) => (
+              <div 
+                key={deliverable.id}
+                className={`p-4 rounded-lg border transition-colors ${
+                  selectedDeliverables[deliverable.id]?.selected 
+                    ? "bg-purple-50 border-purple-200" 
+                    : "bg-white border-gray-200 hover:border-gray-300"
+                }`}
+              >
+                <div className="flex items-start gap-3">
+                  <Checkbox
+                    id={`del-${deliverable.id}`}
+                    checked={selectedDeliverables[deliverable.id]?.selected || false}
+                    onCheckedChange={(checked) => toggleDeliverable(deliverable.id, checked)}
+                    disabled={isLocked}
+                    className="mt-1"
+                  />
+                  <div className="flex-1">
+                    <Label 
+                      htmlFor={`del-${deliverable.id}`} 
+                      className={`font-medium cursor-pointer ${
+                        selectedDeliverables[deliverable.id]?.selected ? "text-purple-700" : "text-gray-800"
+                      }`}
+                    >
+                      {deliverable.name}
+                    </Label>
+                    <p className="text-sm text-gray-500 mt-1">
+                      {deliverable.description}
+                    </p>
+                    {selectedDeliverables[deliverable.id]?.selected && !isLocked && (
+                      <Input
+                        placeholder="Custom notes (e.g., 700 photos, 5 min film)"
+                        value={selectedDeliverables[deliverable.id]?.customValue || ""}
+                        onChange={(e) => updateDeliverableValue(deliverable.id, e.target.value)}
+                        className="mt-2 text-sm h-8"
+                      />
+                    )}
+                    {selectedDeliverables[deliverable.id]?.selected && isLocked && selectedDeliverables[deliverable.id]?.customValue && (
+                      <p className="text-sm text-purple-600 mt-1">
+                        Note: {selectedDeliverables[deliverable.id].customValue}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Quote Events Table */}
       <Card className="border-gray-100">
@@ -440,22 +555,22 @@ const QuoteBuilder = ({ clientId, clientData, isLocked, onUpdate }) => {
                   </TableBody>
                 </Table>
               </div>
-
-              {/* Save Button */}
-              {!isLocked && (
-                <div className="mt-4 flex justify-end">
-                  <Button 
-                    onClick={saveQuoteEvents} 
-                    disabled={saving} 
-                    className="bg-[#7C9082] hover:bg-[#6B7F70]"
-                    data-testid="save-quote-btn"
-                  >
-                    {saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
-                    Save Quote
-                  </Button>
-                </div>
-              )}
             </>
+          )}
+          
+          {/* Save Button */}
+          {!isLocked && (
+            <div className="mt-4 flex justify-end">
+              <Button 
+                onClick={saveQuote} 
+                disabled={saving} 
+                className="bg-[#7C9082] hover:bg-[#6B7F70]"
+                data-testid="save-quote-btn"
+              >
+                {saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
+                Save Quote
+              </Button>
+            </div>
           )}
         </CardContent>
       </Card>
