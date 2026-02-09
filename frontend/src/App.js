@@ -6,6 +6,7 @@ import Dashboard from "./pages/Dashboard";
 import ClientDetail from "./pages/ClientDetail";
 import Reports from "./pages/Reports";
 import UserManagement from "./pages/UserManagement";
+import CRMDashboard from "./pages/CRMDashboard";
 import Layout from "./components/Layout";
 import "./App.css";
 
