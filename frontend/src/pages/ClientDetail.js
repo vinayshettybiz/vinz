@@ -41,11 +41,9 @@ import {
   XCircle,
   ArrowRight,
   FileText,
-  Package,
   ClipboardList,
 } from "lucide-react";
 import QuoteBuilder from "../components/QuoteBuilder";
-import DeliverableTracker from "../components/DeliverableTracker";
 import ProductionHandoff from "../components/ProductionHandoff";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
