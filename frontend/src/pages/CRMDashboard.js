@@ -170,17 +170,35 @@ const CRMDashboard = () => {
             CRM Dashboard
           </h1>
           <p className="text-gray-500 mt-1">
-            Synced client details and deliverables for closed deals
+            All closed clients from all sales agents sync to Album SLA Tracker
           </p>
         </div>
-        <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 px-3 py-1">
-          <CheckCircle className="w-4 h-4 mr-1" />
-          Auto-synced on Close
-        </Badge>
+        <div className="flex items-center gap-3">
+          {pendingSyncs > 0 && isAdmin && (
+            <Button
+              variant="default"
+              onClick={syncAllPending}
+              disabled={syncingAll}
+              className="bg-blue-600 hover:bg-blue-700"
+              data-testid="sync-all-btn"
+            >
+              {syncingAll ? (
+                <Loader2 className="w-4 h-4 animate-spin mr-2" />
+              ) : (
+                <Zap className="w-4 h-4 mr-2" />
+              )}
+              Sync All Pending ({pendingSyncs})
+            </Button>
+          )}
+          <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 px-3 py-1">
+            <CheckCircle className="w-4 h-4 mr-1" />
+            {syncedCount}/{totalClients} Synced
+          </Badge>
+        </div>
       </div>
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <Card className="border-gray-100">
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
