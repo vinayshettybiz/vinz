@@ -149,6 +149,8 @@ const CRMDashboard = () => {
     if (!c.event_date) return false;
     return new Date(c.event_date) >= new Date();
   }).length;
+  const pendingSyncs = clients.filter((c) => !c.crm_synced).length;
+  const syncedCount = clients.filter((c) => c.crm_synced).length;
 
   if (loading) {
     return (
