@@ -1237,31 +1237,50 @@ async def get_dashboard_overview(user: dict = Depends(get_current_user)):
         elif photo_sla == "yellow" or video_sla == "yellow":
             overall_sla = "yellow"
         
-        # Count pending deliverables
+        # Count pending deliverables based on what client ACTUALLY ordered
+        deliverables = client.get("deliverables", {})
         pending_deliverables = []
-        if photo_status not in ["completed", "N/A"]:
-            pending_deliverables.append("Photos")
-        if video_status not in ["completed", "N/A"]:
-            pending_deliverables.append("Video")
-        if album_status not in ["delivered", "N/A"]:
-            pending_deliverables.append("Album")
+        
+        # Check photo deliverables - pending if client ordered AND (no tasks OR tasks not completed)
+        if deliverables.get("candid_photos"):
+            if not photo_tasks or photo_status != "completed":
+                pending_deliverables.append("Photos")
+        
+        # Check video deliverables - pending if client ordered AND (no tasks OR tasks not completed)  
+        if deliverables.get("candid_film"):
+            if not video_tasks or video_status != "completed":
+                pending_deliverables.append("Video")
+        
+        # Check reels deliverables - for now treat same as video
+        if deliverables.get("reels"):
+            # Reels are part of video tasks, but track separately if needed
+            if not video_tasks or video_status != "completed":
+                if "Reels" not in pending_deliverables and "Video" not in pending_deliverables:
+                    pending_deliverables.append("Reels")
+        
+        # Check album deliverables - pending if client ordered AND (no albums OR albums not delivered)
+        if deliverables.get("albums"):
+            if not albums or album_status != "delivered":
+                pending_deliverables.append("Album")
         
         # Check if project is fully complete
         # All deliverables must be done AND HDD returned
-        deliverables = client.get("deliverables", {})
         project_complete = True
         
         # Check photo deliverables
-        if deliverables.get("candid_photos") and photo_status != "completed":
-            project_complete = False
+        if deliverables.get("candid_photos"):
+            if not photo_tasks or photo_status != "completed":
+                project_complete = False
         
         # Check video deliverables  
-        if deliverables.get("candid_film") and video_status != "completed":
-            project_complete = False
+        if deliverables.get("candid_film") or deliverables.get("reels"):
+            if not video_tasks or video_status != "completed":
+                project_complete = False
         
         # Check album deliverables
-        if deliverables.get("albums") and album_status != "delivered":
-            project_complete = False
+        if deliverables.get("albums"):
+            if not albums or album_status != "delivered":
+                project_complete = False
         
         # Check HDD returned (only if there's an HDD record)
         if hdd and not hdd.get("hdd_returned", False):
