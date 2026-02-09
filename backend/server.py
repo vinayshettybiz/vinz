@@ -3345,6 +3345,16 @@ def generate_production_html(client: dict, quote_events: list, deliverables: lis
                 </div>
             </div>
             
+            <!-- Production Notes (from Sales Team) -->
+            <div style="margin:25px 0;background:#fef3c7;border:2px solid #f59e0b;border-radius:8px;padding:20px;">
+                <h2 style="font-size:1.2rem;color:#92400e;margin-bottom:15px;display:flex;align-items:center;">
+                    <span style="margin-right:8px;">📝</span> Production Direction Notes
+                </h2>
+                <div style="background:white;padding:15px;border-radius:6px;color:#1f2937;white-space:pre-wrap;line-height:1.8;">
+                    {client.get("production_notes", "No notes provided.")}
+                </div>
+            </div>
+            
             <!-- Resource Allocation -->
             {resource_table_html}
             
