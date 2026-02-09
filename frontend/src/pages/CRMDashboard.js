@@ -238,6 +238,19 @@ const CRMDashboard = () => {
             </div>
           </CardContent>
         </Card>
+        <Card className={`border-gray-100 ${pendingSyncs > 0 ? 'bg-amber-50' : 'bg-green-50'}`}>
+          <CardContent className="p-4">
+            <div className="flex items-center gap-3">
+              <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${pendingSyncs > 0 ? 'bg-amber-100' : 'bg-green-100'}`}>
+                <CloudUpload className={`w-5 h-5 ${pendingSyncs > 0 ? 'text-amber-600' : 'text-green-600'}`} />
+              </div>
+              <div>
+                <p className="text-2xl font-bold text-gray-800">{syncedCount}/{totalClients}</p>
+                <p className="text-sm text-gray-500">CRM Synced</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
       </div>
 
       {/* Search */}
