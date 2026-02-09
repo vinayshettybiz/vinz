@@ -89,6 +89,27 @@ const CRMDashboard = () => {
     }
   };
 
+  const syncAllPending = async () => {
+    setSyncingAll(true);
+    try {
+      const res = await axios.post(`${API}/crm/sync-all`);
+      const { details } = res.data;
+      if (details.success > 0) {
+        toast.success(`Synced ${details.success} clients to external CRM!`);
+      }
+      if (details.failed > 0) {
+        toast.error(`${details.failed} clients failed to sync`);
+      }
+      // Refresh data
+      await fetchClosedClients();
+    } catch (error) {
+      console.error("Sync all error:", error);
+      toast.error(error.response?.data?.detail || "Failed to sync clients");
+    } finally {
+      setSyncingAll(false);
+    }
+  };
+
   const filteredClients = clients.filter((client) => {
     const query = searchQuery.toLowerCase();
     return (
