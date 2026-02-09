@@ -3104,7 +3104,10 @@ async def get_crm_closed_clients(current_user: dict = Depends(get_current_user))
             "selected_deliverables": 1,
             "quote_events": 1,
             "created_at": 1,
-            "updated_at": 1
+            "updated_at": 1,
+            "crm_synced": 1,
+            "crm_synced_at": 1,
+            "crm_sync_error": 1
         }
     ).sort("event_date", 1).to_list(None)
     
