@@ -5,6 +5,7 @@ from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
+import httpx
 from pathlib import Path
 from pydantic import BaseModel, Field, EmailStr, validator
 from typing import List, Optional
@@ -20,6 +21,9 @@ load_dotenv(ROOT_DIR / '.env')
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
+
+# External CRM Configuration
+EXTERNAL_CRM_ENDPOINT = os.environ.get('EXTERNAL_CRM_ENDPOINT', 'https://album-sla-track.preview.emergentagent.com/api/clients/import')
 
 # JWT Config
 SECRET_KEY = os.environ.get('JWT_SECRET', 'lightbucket-secret-key-change-in-production')
