@@ -235,16 +235,40 @@ class AddOnResponse(BaseModel):
     total_cost: float
     created_at: datetime
 
+# Quote Event with date and resource allocation
+class QuoteEventCreate(BaseModel):
+    event_type: str
+    event_date: str
+    venue: Optional[str] = None
+    photographers: int = 0
+    videographers: int = 0
+    drone: bool = False
+    led_walls: bool = False
+    live_stream: bool = False
+
+class QuoteEventResponse(BaseModel):
+    id: str
+    event_type: str
+    event_date: str
+    venue: Optional[str] = None
+    photographers: int
+    videographers: int
+    drone: bool
+    led_walls: bool
+    live_stream: bool
+
 class ClientCreate(BaseModel):
     customer_name: str
-    event_date: str
-    events: str
+    event_date: str  # Primary event date (e.g., wedding date)
+    events: str  # Legacy field - text description
     location: str
+    venue: Optional[str] = None  # Venue name for quote
     email: EmailStr
     phone: str
     quoted_amount: float
     gst_applicable_amount: Optional[float] = 0  # GST is entered later when quote is closed
     lead_source: str
+    quote_events: Optional[List[QuoteEventCreate]] = None  # New: events with resource allocation
     # Status always starts as Potential - not user selectable on creation
 
 class ClientResponse(BaseModel):
