@@ -2579,45 +2579,190 @@ def generate_quote_html(client: dict, quote_events: list) -> str:
         </table>
         '''
     
-    # Build deliverables table
+    # Build deliverables section - matching the user's PDF format exactly
     selected_deliverables = client.get("selected_deliverables", [])
     deliverables_html = ""
     if selected_deliverables:
         deliverables_rows = ""
-        for idx, d in enumerate(selected_deliverables, 1):
+        idx = 1
+        
+        for d in selected_deliverables:
+            deliverable_id = d.get('id', '')
+            name = d.get('name', '')
             fields = d.get('fields', {})
-            details_parts = []
             
-            # Build detailed description from fields
-            if fields.get('photo_count'):
-                details_parts.append(f"{fields['photo_count']} edited pictures, color-graded to perfection from the wedding festivities - including portraits, thematic shoots, capturing the essence of celebration.")
-            if fields.get('duration'):
-                details_parts.append(f"{fields['duration']} cinematic film tailored to your love story, encompassing the whole event.")
-            if fields.get('reels'):
-                reels = fields['reels']
-                details_parts.append(f"{reels} beautifully crafted reel{'s' if int(reels) > 1 else ''} [the theme & concept will be decided during the creative process]")
-            if fields.get('leaflets'):
-                photos = fields.get('photo_count', '175')
-                leaflets = fields['leaflets']
-                albums = fields.get('quantity', '1')
-                details_parts.append(f"{albums} Signature Lightbucket Productions album with {photos} pictures [{leaflets} leaflets]")
-            if fields.get('platform'):
-                details_parts.append(f"Live streaming on {fields['platform']}")
-            if fields.get('size'):
-                details_parts.append(f"LED Wall size: {fields['size']}")
-            if fields.get('events'):
-                details_parts.append(f"Events covered: {fields['events']}")
+            # Custom deliverables (free text)
+            if deliverable_id.startswith('custom_'):
+                deliverables_rows += f'''
+                <tr style="{'background:#f7fafc;' if idx % 2 == 0 else ''}">
+                    <td style="padding:12px;border:1px solid #e2e8f0;text-align:center;font-weight:bold;">{idx}</td>
+                    <td style="padding:12px;border:1px solid #e2e8f0;font-weight:600;">Additional</td>
+                    <td style="padding:12px;border:1px solid #e2e8f0;">{name}</td>
+                </tr>
+                '''
+                idx += 1
+                continue
             
-            # If no field details, use default description
-            if not details_parts:
-                details_parts.append(d.get('description', ''))
+            # Timeless Frames - single line with photo count
+            if deliverable_id == 'timeless_frames':
+                photo_count = fields.get('photo_count', '600-800')
+                details = f"{photo_count} edited pictures, color-graded to perfection from the wedding festivities - including portraits, thematic shoots, capturing the essence of celebration."
+                deliverables_rows += f'''
+                <tr style="{'background:#f7fafc;' if idx % 2 == 0 else ''}">
+                    <td style="padding:12px;border:1px solid #e2e8f0;text-align:center;font-weight:bold;">{idx}</td>
+                    <td style="padding:12px;border:1px solid #e2e8f0;font-weight:600;">Timeless Frames</td>
+                    <td style="padding:12px;border:1px solid #e2e8f0;">{details}</td>
+                </tr>
+                '''
+                idx += 1
             
-            details_html = "<br>".join([f"{i+1}. {part}" for i, part in enumerate(details_parts)]) if len(details_parts) > 1 else details_parts[0] if details_parts else d.get('description', '')
+            # Cinematic Wedding Film - duration on one line, reels as separate main item
+            elif deliverable_id == 'cinematic_wedding_film':
+                duration = fields.get('duration', '4-6 minutes')
+                reels = fields.get('reels', '1')
+                
+                # Film entry
+                film_details = f"{duration} cinematic film from the wedding, tailored to your love story, encompassing the whole event."
+                deliverables_rows += f'''
+                <tr style="{'background:#f7fafc;' if idx % 2 == 0 else ''}">
+                    <td style="padding:12px;border:1px solid #e2e8f0;text-align:center;font-weight:bold;">{idx}</td>
+                    <td style="padding:12px;border:1px solid #e2e8f0;font-weight:600;">Cinematic Wedding Film</td>
+                    <td style="padding:12px;border:1px solid #e2e8f0;">{film_details}</td>
+                </tr>
+                '''
+                idx += 1
+                
+                # Reels as separate main numbered item
+                if reels and int(reels) > 0:
+                    reel_text = "reel" if int(reels) == 1 else "reels"
+                    reel_details = f"{reels} beautifully crafted {reel_text} [the theme & concept will be decided during the creative process]"
+                    deliverables_rows += f'''
+                    <tr style="{'background:#f7fafc;' if idx % 2 == 0 else ''}">
+                        <td style="padding:12px;border:1px solid #e2e8f0;text-align:center;font-weight:bold;">{idx}</td>
+                        <td style="padding:12px;border:1px solid #e2e8f0;font-weight:600;">Reels</td>
+                        <td style="padding:12px;border:1px solid #e2e8f0;">{reel_details}</td>
+                    </tr>
+                    '''
+                    idx += 1
             
-            deliverables_rows += f'''
-            <tr style="{'background:#f7fafc;' if idx % 2 == 0 else ''}">
-                <td style="padding:12px;border:1px solid #e2e8f0;text-align:center;font-weight:bold;">{idx}</td>
-                <td style="padding:12px;border:1px solid #e2e8f0;font-weight:600;">{d.get('name', '')}</td>
+            # Full Feature Film
+            elif deliverable_id == 'full_feature_film':
+                duration = fields.get('duration', '60+ minutes')
+                details = f"A cinematic retelling of your celebration, running {duration}—crafted to capture every nuance, moment, and emotion."
+                deliverables_rows += f'''
+                <tr style="{'background:#f7fafc;' if idx % 2 == 0 else ''}">
+                    <td style="padding:12px;border:1px solid #e2e8f0;text-align:center;font-weight:bold;">{idx}</td>
+                    <td style="padding:12px;border:1px solid #e2e8f0;font-weight:600;">The Full Feature Film</td>
+                    <td style="padding:12px;border:1px solid #e2e8f0;">{details}</td>
+                </tr>
+                '''
+                idx += 1
+            
+            # Albums - album count first, then details
+            elif deliverable_id == 'albums':
+                quantity = fields.get('quantity', '1')
+                photo_count = fields.get('photo_count', '175')
+                leaflets = fields.get('leaflets', '30-35')
+                details = f"{quantity} Signature Lightbucket Productions album with {photo_count} pictures [{leaflets} leaflets]"
+                deliverables_rows += f'''
+                <tr style="{'background:#f7fafc;' if idx % 2 == 0 else ''}">
+                    <td style="padding:12px;border:1px solid #e2e8f0;text-align:center;font-weight:bold;">{idx}</td>
+                    <td style="padding:12px;border:1px solid #e2e8f0;font-weight:600;">Albums</td>
+                    <td style="padding:12px;border:1px solid #e2e8f0;">{details}</td>
+                </tr>
+                '''
+                idx += 1
+            
+            # Personalized Consultation
+            elif deliverable_id == 'personalized_consultation':
+                details = "Creative sessions with our Creative Director to plan your shoot."
+                deliverables_rows += f'''
+                <tr style="{'background:#f7fafc;' if idx % 2 == 0 else ''}">
+                    <td style="padding:12px;border:1px solid #e2e8f0;text-align:center;font-weight:bold;">{idx}</td>
+                    <td style="padding:12px;border:1px solid #e2e8f0;font-weight:600;">Personalized Consultation</td>
+                    <td style="padding:12px;border:1px solid #e2e8f0;">{details}</td>
+                </tr>
+                '''
+                idx += 1
+            
+            # Secure Cloud Access
+            elif deliverable_id == 'secure_cloud_access':
+                details = "Exclusive and secure link to view all candid photographs and videos conveniently from anywhere."
+                deliverables_rows += f'''
+                <tr style="{'background:#f7fafc;' if idx % 2 == 0 else ''}">
+                    <td style="padding:12px;border:1px solid #e2e8f0;text-align:center;font-weight:bold;">{idx}</td>
+                    <td style="padding:12px;border:1px solid #e2e8f0;font-weight:600;">Secure Cloud Access</td>
+                    <td style="padding:12px;border:1px solid #e2e8f0;">{details}</td>
+                </tr>
+                '''
+                idx += 1
+            
+            # LED Wall - one liner
+            elif deliverable_id == 'led_wall':
+                size = fields.get('size', '')
+                events = fields.get('events', 'reception')
+                size_text = f" (size: {size})" if size else ""
+                details = f"LED Wall{size_text} placed at the {events} event."
+                deliverables_rows += f'''
+                <tr style="{'background:#f7fafc;' if idx % 2 == 0 else ''}">
+                    <td style="padding:12px;border:1px solid #e2e8f0;text-align:center;font-weight:bold;">{idx}</td>
+                    <td style="padding:12px;border:1px solid #e2e8f0;font-weight:600;">LED Wall</td>
+                    <td style="padding:12px;border:1px solid #e2e8f0;">{details}</td>
+                </tr>
+                '''
+                idx += 1
+            
+            # Drone Coverage - one liner
+            elif deliverable_id == 'drone_coverage':
+                events = fields.get('events', 'wedding')
+                details = f"Aerial drone shots covering the {events} events."
+                deliverables_rows += f'''
+                <tr style="{'background:#f7fafc;' if idx % 2 == 0 else ''}">
+                    <td style="padding:12px;border:1px solid #e2e8f0;text-align:center;font-weight:bold;">{idx}</td>
+                    <td style="padding:12px;border:1px solid #e2e8f0;font-weight:600;">Drone Coverage</td>
+                    <td style="padding:12px;border:1px solid #e2e8f0;">{details}</td>
+                </tr>
+                '''
+                idx += 1
+            
+            # Live Streaming - one liner
+            elif deliverable_id == 'live_streaming':
+                platform = fields.get('platform', 'YouTube')
+                events = fields.get('events', 'wedding')
+                details = f"Live streaming on {platform} for the {events} event."
+                deliverables_rows += f'''
+                <tr style="{'background:#f7fafc;' if idx % 2 == 0 else ''}">
+                    <td style="padding:12px;border:1px solid #e2e8f0;text-align:center;font-weight:bold;">{idx}</td>
+                    <td style="padding:12px;border:1px solid #e2e8f0;font-weight:600;">Live Streaming</td>
+                    <td style="padding:12px;border:1px solid #e2e8f0;">{details}</td>
+                </tr>
+                '''
+                idx += 1
+            
+            # Traditional Video
+            elif deliverable_id == 'traditional_video':
+                duration = fields.get('duration', 'Full event')
+                details = f"Traditional wedding video coverage ({duration})."
+                deliverables_rows += f'''
+                <tr style="{'background:#f7fafc;' if idx % 2 == 0 else ''}">
+                    <td style="padding:12px;border:1px solid #e2e8f0;text-align:center;font-weight:bold;">{idx}</td>
+                    <td style="padding:12px;border:1px solid #e2e8f0;font-weight:600;">Traditional Video</td>
+                    <td style="padding:12px;border:1px solid #e2e8f0;">{details}</td>
+                </tr>
+                '''
+                idx += 1
+            
+            # Generic fallback
+            else:
+                description = d.get('description', name)
+                deliverables_rows += f'''
+                <tr style="{'background:#f7fafc;' if idx % 2 == 0 else ''}">
+                    <td style="padding:12px;border:1px solid #e2e8f0;text-align:center;font-weight:bold;">{idx}</td>
+                    <td style="padding:12px;border:1px solid #e2e8f0;font-weight:600;">{name}</td>
+                    <td style="padding:12px;border:1px solid #e2e8f0;">{description}</td>
+                </tr>
+                '''
+                idx += 1
                 <td style="padding:12px;border:1px solid #e2e8f0;">{details_html}</td>
             </tr>
             '''
