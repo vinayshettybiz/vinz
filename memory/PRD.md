@@ -137,6 +137,16 @@ Track sales revenue while separating GST amounts (which are a liability, not com
 - `GET /api/reports/agent-performance` - Agent performance (Admin only)
 - `GET /api/reports/commission-summary` - Commission report (Admin only)
 
+### Quote Builder
+- `GET /api/reference/quote-event-types` - Get list of event types for quote
+- `GET /api/reference/quote-resources` - Get list of resources for allocation
+- `GET /api/clients/{id}/quote-pdf` - Generate quote PDF/HTML
+
+### Deliverables Tracker
+- `GET /api/reference/deliverables` - Get list of deliverables
+- `GET /api/clients/{id}/deliverables` - Get client deliverables
+- `PUT /api/clients/{id}/deliverables` - Update deliverables (Closed clients only)
+
 ---
 
 ## Test Credentials
@@ -146,6 +156,19 @@ Track sales revenue while separating GST amounts (which are a liability, not com
 ---
 
 ## Changelog
+
+### Feb 9, 2026
+- **FEATURE: Quote Builder** - New component for creating quotes with events and resource allocation
+  - 9 event types: Haldi, Mehendi, Sangeeth, Cocktail, Pellikutru, Pellikuduku, Wedding, Reception, Beegruoota
+  - Resource allocation per event: Photographers, Videographers, Drone, LED Walls, Live Stream
+  - Interactive table grouped by date with venue and crew counts
+  - Download Quote functionality generating LIGHTBUCKET PRODUCTIONS branded HTML
+  - Quote locking after status moves to Awaiting Advance
+- **FEATURE: Deliverables Tracker** - Track deliverables for Closed clients (for CRM integration)
+  - 6 deliverables: Timeless Frames, Cinematic Wedding Film, Full Feature Film, Albums, Personalized Consultation, Secure Cloud Access
+  - Progress bar and completion tracking
+- **UI: Client Detail Tabs** - Added tabs: Quote, Payments, Deliverables, Production
+- **API: New Endpoints** - quote-event-types, quote-resources, deliverables, quote-pdf
 
 ### Jan 30, 2026 (Session 2)
 - **GST WORKFLOW FIX:** Removed GST field from Add Client form. GST is now entered only when closing quote (moving to Awaiting Advance)
@@ -164,6 +187,7 @@ Track sales revenue while separating GST amounts (which are a liability, not com
 
 ## Upcoming Tasks (P1)
 - CRM integration endpoint (`POST /api/clients/import`)
+- Production Handoff module integration for Closed clients
 - Workflow validation refinements
 
 ## Future Tasks (P2)
