@@ -2763,9 +2763,6 @@ def generate_quote_html(client: dict, quote_events: list) -> str:
                 </tr>
                 '''
                 idx += 1
-                <td style="padding:12px;border:1px solid #e2e8f0;">{details_html}</td>
-            </tr>
-            '''
         
         deliverables_html = f'''
         <h2 style="color:#2d3748;margin-top:40px;margin-bottom:20px;font-size:1.5rem;">Deliverables :</h2>
