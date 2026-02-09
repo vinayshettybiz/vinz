@@ -619,7 +619,7 @@ def build_client_response(c: dict) -> ClientResponse:
         production_approval=c.get("production_approval"),
         quote_locked=c.get("quote_locked", False),
         quote_events=c.get("quote_events", []),
-        deliverables=c.get("deliverables", []),
+        selected_deliverables=c.get("selected_deliverables", []),
         created_at=datetime.fromisoformat(c["created_at"]) if isinstance(c["created_at"], str) else c["created_at"],
         updated_at=datetime.fromisoformat(c["updated_at"]) if isinstance(c["updated_at"], str) else c["updated_at"]
     )
