@@ -2934,6 +2934,412 @@ def generate_quote_html(client: dict, quote_events: list) -> str:
     '''
     return html
 
+# ==================== PRODUCTION HANDOFF PDF ====================
+
+@api_router.get("/clients/{client_id}/production-pdf")
+async def generate_production_pdf(client_id: str, current_user: dict = Depends(get_current_user)):
+    """Generate a Production Handoff PDF for download - Closed clients only"""
+    client = await db.clients.find_one({"id": client_id}, {"_id": 0})
+    if not client:
+        raise HTTPException(status_code=404, detail="Client not found")
+    
+    if current_user["role"] == "sales_agent" and client["sales_agent_id"] != current_user["id"]:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    if client["status"] != "Closed":
+        raise HTTPException(status_code=400, detail="Production PDF is only available for Closed clients")
+    
+    # Get quote events and deliverables
+    quote_events = client.get("quote_events", [])
+    selected_deliverables = client.get("selected_deliverables", [])
+    
+    # Generate HTML for production handoff
+    html_content = generate_production_html(client, quote_events, selected_deliverables)
+    
+    return {
+        "client_id": client_id,
+        "client_name": client["customer_name"],
+        "html_content": html_content
+    }
+
+def generate_production_html(client: dict, quote_events: list, deliverables: list) -> str:
+    """Generate professional HTML production handoff sheet"""
+    from datetime import datetime
+    
+    # Get current date
+    generated_date = datetime.now().strftime("%d %B %Y")
+    
+    # Group events by date
+    events_by_date = {}
+    for event in quote_events:
+        date = event.get("event_date", "TBD")
+        if date not in events_by_date:
+            events_by_date[date] = []
+        events_by_date[date].append(event)
+    
+    # Format dates nicely
+    def format_date(date_str):
+        try:
+            dt = datetime.strptime(date_str, "%Y-%m-%d")
+            day = dt.day
+            suffix = 'th' if 11 <= day <= 13 else {1: 'st', 2: 'nd', 3: 'rd'}.get(day % 10, 'th')
+            return dt.strftime(f"{day}{suffix} %B %Y")
+        except:
+            return date_str
+    
+    # Build resource allocation table
+    resource_table_html = ""
+    if quote_events:
+        # Header row with dates
+        date_headers = ""
+        for date in sorted(events_by_date.keys()):
+            events = events_by_date[date]
+            formatted_date = format_date(date)
+            date_headers += f'<th colspan="{len(events)}" style="background:#2d3748;color:white;padding:12px;text-align:center;border:1px solid #1a202c;">{formatted_date}</th>'
+        
+        # Venue row
+        venue_cells = ""
+        for date in sorted(events_by_date.keys()):
+            events = events_by_date[date]
+            venue_name = events[0].get("venue") or client.get("venue") or client.get("location", "")
+            venue_cells += f'<td colspan="{len(events)}" style="background:#edf2f7;padding:10px;text-align:center;font-weight:bold;border:1px solid #e2e8f0;">{venue_name}</td>'
+        
+        # Event row
+        event_cells = ""
+        for date in sorted(events_by_date.keys()):
+            for event in events_by_date[date]:
+                event_cells += f'<td style="background:#c6f6d5;padding:10px;text-align:center;font-weight:600;border:1px solid #9ae6b4;color:#276749;">{event.get("event_type", "")}</td>'
+        
+        # Resource rows
+        def build_resource_row(label, key, is_count=True):
+            cells = ""
+            for date in sorted(events_by_date.keys()):
+                for event in events_by_date[date]:
+                    value = event.get(key, 0 if is_count else False)
+                    if is_count:
+                        cell_content = f'<span style="color:#38a169;">✓</span> <strong>{value}</strong>' if value > 0 else '<span style="color:#a0aec0;">-</span>'
+                    else:
+                        cell_content = '<span style="color:#38a169;font-size:1.2em;">✓</span>' if value else '<span style="color:#a0aec0;">-</span>'
+                    cells += f'<td style="padding:10px;text-align:center;border:1px solid #e2e8f0;">{cell_content}</td>'
+            return f'<tr><td style="padding:10px;font-weight:500;border:1px solid #e2e8f0;background:#f7fafc;">{label}</td>{cells}</tr>'
+        
+        # Total crew row
+        total_cells = ""
+        for date in sorted(events_by_date.keys()):
+            for event in events_by_date[date]:
+                total = (event.get("photographers", 0) or 0) + (event.get("videographers", 0) or 0)
+                total_cells += f'<td style="padding:10px;text-align:center;font-weight:bold;border:1px solid #e2e8f0;background:#edf2f7;color:#2d3748;font-size:1.1em;">{total}</td>'
+        
+        resource_table_html = f'''
+        <div style="margin:25px 0;">
+            <h2 style="font-size:1.2rem;color:#2d3748;margin-bottom:15px;display:flex;align-items:center;">
+                <span style="margin-right:8px;">📅</span> Events & Resource Allocation
+            </h2>
+            <table style="width:100%;border-collapse:collapse;">
+                <thead>
+                    <tr>
+                        <th style="background:#1a202c;color:white;padding:12px;text-align:left;border:1px solid #1a202c;width:200px;">LIGHTBUCKET PRODUCTIONS</th>
+                        {date_headers}
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr><td style="padding:10px;font-weight:600;border:1px solid #e2e8f0;background:#f7fafc;">Venue</td>{venue_cells}</tr>
+                    <tr><td style="padding:10px;font-weight:600;border:1px solid #e2e8f0;background:#f7fafc;">Event</td>{event_cells}</tr>
+                    {build_resource_row("📷 Photographers", "photographers", True)}
+                    {build_resource_row("🎥 Videographers", "videographers", True)}
+                    {build_resource_row("🚁 Drone", "drone", False)}
+                    {build_resource_row("📺 LED Walls", "led_walls", False)}
+                    {build_resource_row("📡 Live Stream", "live_stream", False)}
+                    <tr><td style="padding:10px;font-weight:700;border:1px solid #e2e8f0;background:#edf2f7;">👥 Total Crew</td>{total_cells}</tr>
+                </tbody>
+            </table>
+        </div>
+        '''
+    else:
+        resource_table_html = '''
+        <div style="margin:25px 0;padding:20px;background:#f7fafc;border-radius:8px;text-align:center;color:#718096;">
+            <p>No events defined for this project.</p>
+        </div>
+        '''
+    
+    # Build deliverables list
+    deliverables_html = ""
+    if deliverables:
+        deliverables_items = ""
+        for idx, d in enumerate(deliverables, 1):
+            is_custom = d.get("id", "").startswith("custom_")
+            badge = '<span style="background:#fef3c7;color:#92400e;padding:2px 8px;border-radius:4px;font-size:0.75rem;margin-left:8px;">Custom</span>' if is_custom else ''
+            
+            # Build fields display
+            fields_html = ""
+            if d.get("fields"):
+                field_items = []
+                for key, value in d["fields"].items():
+                    if value:
+                        label = key.replace("_", " ").title()
+                        field_items.append(f'<span style="background:#e9d5ff;color:#7c3aed;padding:2px 8px;border-radius:4px;font-size:0.8rem;margin-right:5px;">{label}: {value}</span>')
+                if field_items:
+                    fields_html = f'<div style="margin-top:8px;">{"".join(field_items)}</div>'
+            
+            bg_color = "#fefce8" if is_custom else "#f5f3ff"
+            border_color = "#fde047" if is_custom else "#c4b5fd"
+            
+            deliverables_items += f'''
+            <div style="padding:12px 15px;background:{bg_color};border:1px solid {border_color};border-radius:8px;margin-bottom:10px;">
+                <div style="display:flex;align-items:center;">
+                    <span style="color:#22c55e;margin-right:10px;font-size:1.2em;">✓</span>
+                    <strong style="color:#1f2937;">{d.get("name", "")}</strong>
+                    {badge}
+                </div>
+                {f'<p style="margin:5px 0 0 28px;color:#6b7280;font-size:0.9rem;">{d.get("description", "")}</p>' if d.get("description") else ''}
+                {fields_html}
+            </div>
+            '''
+        
+        deliverables_html = f'''
+        <div style="margin:25px 0;">
+            <h2 style="font-size:1.2rem;color:#2d3748;margin-bottom:15px;display:flex;align-items:center;">
+                <span style="margin-right:8px;">📦</span> Finalized Deliverables ({len(deliverables)} items)
+            </h2>
+            {deliverables_items}
+        </div>
+        '''
+    else:
+        deliverables_html = '''
+        <div style="margin:25px 0;">
+            <h2 style="font-size:1.2rem;color:#2d3748;margin-bottom:15px;display:flex;align-items:center;">
+                <span style="margin-right:8px;">📦</span> Finalized Deliverables
+            </h2>
+            <div style="padding:20px;background:#f7fafc;border-radius:8px;text-align:center;color:#718096;">
+                <p>No deliverables were selected for this project.</p>
+            </div>
+        </div>
+        '''
+    
+    # Equipment requirements
+    equipment_items = []
+    drone_events = [e.get("event_type") for e in quote_events if e.get("drone")]
+    led_events = [e.get("event_type") for e in quote_events if e.get("led_walls")]
+    stream_events = [e.get("event_type") for e in quote_events if e.get("live_stream")]
+    
+    if drone_events:
+        equipment_items.append(f'<span style="background:#dbeafe;color:#1d4ed8;padding:8px 15px;border-radius:6px;margin-right:10px;margin-bottom:10px;display:inline-block;">🚁 Drone Coverage ({", ".join(drone_events)})</span>')
+    if led_events:
+        equipment_items.append(f'<span style="background:#f3e8ff;color:#7c3aed;padding:8px 15px;border-radius:6px;margin-right:10px;margin-bottom:10px;display:inline-block;">📺 LED Walls ({", ".join(led_events)})</span>')
+    if stream_events:
+        equipment_items.append(f'<span style="background:#dcfce7;color:#16a34a;padding:8px 15px;border-radius:6px;margin-right:10px;margin-bottom:10px;display:inline-block;">📡 Live Streaming ({", ".join(stream_events)})</span>')
+    
+    equipment_html = ""
+    if equipment_items:
+        equipment_html = f'''
+        <div style="margin:25px 0;">
+            <h2 style="font-size:1.2rem;color:#2d3748;margin-bottom:15px;display:flex;align-items:center;">
+                <span style="margin-right:8px;">⚙️</span> Equipment Requirements
+            </h2>
+            <div style="display:flex;flex-wrap:wrap;">
+                {"".join(equipment_items)}
+            </div>
+        </div>
+        '''
+    
+    html = f'''
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <meta charset="UTF-8">
+        <title>Production Sheet - {client.get("customer_name", "")}</title>
+        <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+        <style>
+            * {{
+                margin: 0;
+                padding: 0;
+                box-sizing: border-box;
+            }}
+            
+            body {{
+                font-family: 'Inter', sans-serif;
+                background: #f8fafc;
+                color: #1f2937;
+                line-height: 1.6;
+            }}
+            
+            .page {{
+                max-width: 900px;
+                margin: 0 auto;
+                padding: 40px;
+                background: white;
+            }}
+            
+            .header {{
+                text-align: center;
+                padding-bottom: 25px;
+                border-bottom: 3px solid #2d3748;
+                margin-bottom: 25px;
+            }}
+            
+            .logo {{
+                font-family: 'Playfair Display', serif;
+                font-size: 2rem;
+                font-weight: 700;
+                color: #1a202c;
+                letter-spacing: 2px;
+            }}
+            
+            .tagline {{
+                font-style: italic;
+                color: #718096;
+                margin-top: 5px;
+                font-size: 0.95rem;
+            }}
+            
+            .doc-title {{
+                background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+                color: white;
+                padding: 15px 30px;
+                border-radius: 8px;
+                text-align: center;
+                font-size: 1.3rem;
+                font-weight: 600;
+                margin: 20px 0;
+                letter-spacing: 1px;
+            }}
+            
+            .status-badge {{
+                display: inline-block;
+                background: #dcfce7;
+                color: #166534;
+                padding: 5px 15px;
+                border-radius: 20px;
+                font-size: 0.85rem;
+                font-weight: 600;
+                margin-top: 10px;
+            }}
+            
+            .client-info {{
+                background: #f8fafc;
+                padding: 20px;
+                border-radius: 8px;
+                margin: 20px 0;
+                display: grid;
+                grid-template-columns: repeat(2, 1fr);
+                gap: 15px;
+            }}
+            
+            .client-info-item {{
+                display: flex;
+                flex-direction: column;
+            }}
+            
+            .client-info-label {{
+                font-size: 0.75rem;
+                color: #6b7280;
+                text-transform: uppercase;
+                letter-spacing: 0.5px;
+                margin-bottom: 3px;
+            }}
+            
+            .client-info-value {{
+                font-weight: 600;
+                color: #1f2937;
+            }}
+            
+            .footer {{
+                text-align: center;
+                margin-top: 40px;
+                padding-top: 20px;
+                border-top: 1px solid #e5e7eb;
+                color: #9ca3af;
+                font-size: 0.85rem;
+            }}
+            
+            .internal-note {{
+                background: #fef3c7;
+                border: 1px solid #fcd34d;
+                padding: 12px 15px;
+                border-radius: 6px;
+                margin-top: 20px;
+                font-size: 0.9rem;
+                color: #92400e;
+            }}
+            
+            @media print {{
+                body {{
+                    -webkit-print-color-adjust: exact;
+                    print-color-adjust: exact;
+                }}
+                .page {{
+                    padding: 20px;
+                    max-width: none;
+                }}
+            }}
+        </style>
+    </head>
+    <body>
+        <div class="page">
+            <!-- Header -->
+            <div class="header">
+                <div class="logo">LIGHTBUCKET PRODUCTIONS</div>
+                <div class="tagline">"Crafting memories, one love at a time."</div>
+            </div>
+            
+            <!-- Document Title -->
+            <div class="doc-title">
+                PRODUCTION HANDOFF SHEET
+            </div>
+            
+            <!-- Client Information -->
+            <div class="client-info">
+                <div class="client-info-item">
+                    <span class="client-info-label">Client</span>
+                    <span class="client-info-value">{client.get("customer_name", "")}</span>
+                </div>
+                <div class="client-info-item">
+                    <span class="client-info-label">Primary Event Date</span>
+                    <span class="client-info-value">{format_date(client.get("event_date", ""))}</span>
+                </div>
+                <div class="client-info-item">
+                    <span class="client-info-label">Location</span>
+                    <span class="client-info-value">{client.get("location", "")}</span>
+                </div>
+                <div class="client-info-item">
+                    <span class="client-info-label">Total Events</span>
+                    <span class="client-info-value">{len(quote_events)} event(s)</span>
+                </div>
+                <div class="client-info-item">
+                    <span class="client-info-label">Sales Agent</span>
+                    <span class="client-info-value">{client.get("sales_agent_name", "")}</span>
+                </div>
+                <div class="client-info-item">
+                    <span class="client-info-label">Status</span>
+                    <span class="status-badge">✓ CONFIRMED & LOCKED</span>
+                </div>
+            </div>
+            
+            <!-- Resource Allocation -->
+            {resource_table_html}
+            
+            <!-- Deliverables -->
+            {deliverables_html}
+            
+            <!-- Equipment Requirements -->
+            {equipment_html}
+            
+            <!-- Internal Note -->
+            <div class="internal-note">
+                <strong>⚠️ Internal Document:</strong> This is a finalized production scope. Any changes require sales team approval and client re-confirmation.
+            </div>
+            
+            <!-- Footer -->
+            <div class="footer">
+                <p>Generated on {generated_date} | www.lightbucketproductions.com</p>
+                <p style="margin-top:5px;">For internal production team use only</p>
+            </div>
+        </div>
+    </body>
+    </html>
+    '''
+    return html
+
 # Include router and middleware
 app.include_router(api_router)
 
