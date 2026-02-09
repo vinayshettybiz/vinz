@@ -350,6 +350,7 @@ class ClientResponse(BaseModel):
     quote_locked: bool
     quote_events: Optional[List[dict]] = None  # Events with resource allocation
     selected_deliverables: Optional[List[dict]] = None  # Deliverables selected in quote
+    production_notes: Optional[str] = None  # Notes for production team (mandatory before PDF download)
     created_at: datetime
     updated_at: datetime
 
@@ -367,6 +368,7 @@ class ClientUpdate(BaseModel):
     status: Optional[str] = None
     lost_reason: Optional[str] = None
     production_approval: Optional[str] = None
+    production_notes: Optional[str] = None
     quote_events: Optional[List[QuoteEventCreate]] = None
     selected_deliverables: Optional[List[SelectedDeliverable]] = None
 
